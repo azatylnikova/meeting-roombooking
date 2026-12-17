@@ -228,3 +228,107 @@ describe('dev controls in handlers', () => {
     expect(valid.status).toBe(409);
   });
 });
+
+describe('PATCH /api/bookings/:id', () => {
+  const today = () => formatLocalDate(new Date());
+  const tomorrow = () => addDays(today(), 1);
+  const patch = (id: string, body: unknown) =>
+    fetch(`${window.location.origin}/api/bookings/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  const listTomorrow = async () =>
+    (await (await fetch(url(`?date=${tomorrow()}`))).json()) as Booking[];
+
+  it('moves a booking to a free time', async () => {
+    const response = await patch('seed-8', { start: '13:00', end: '14:00', title: '  Новое  ' });
+
+    expect(response.status).toBe(200);
+    const updated = (await response.json()) as Booking;
+    expect(updated).toEqual({
+      id: 'seed-8',
+      date: tomorrow(),
+      start: '13:00',
+      end: '14:00',
+      title: 'Новое',
+    });
+    expect(await listTomorrow()).toContainEqual(updated);
+  });
+
+  it('accepts a patch that keeps the time (R9)', async () => {
+    const response = await patch('seed-7', { start: '10:00', end: '11:00', title: 'Синк' });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ start: '10:00', end: '11:00', title: 'Синк' });
+  });
+
+  it('merges a partial patch with current values', async () => {
+    const response = await patch('seed-7', { title: 'Только название' });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      start: '10:00',
+      end: '11:00',
+      title: 'Только название',
+    });
+  });
+
+  it('removes a title cleared to blank', async () => {
+    const response = await patch('seed-7', { title: '   ' });
+    expect(response.status).toBe(200);
+    expect(await response.json()).not.toHaveProperty('title');
+  });
+
+  it('responds 409 when overlapping a neighbour', async () => {
+    const response = await patch('seed-7', { start: '10:30', end: '11:30' });
+    expect(response.status).toBe(409);
+    const body = (await response.json()) as ApiErrorBody;
+    expect(body.code).toBe('CONFLICT');
+    expect(body.conflictWith?.id).toBe('seed-8');
+  });
+
+  it('responds 404 for an unknown id', async () => {
+    const response = await patch('nope', { title: 'x' });
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('responds 400 BOOKING_LOCKED for a past booking', async () => {
+    const response = await patch('seed-1', { title: 'x' });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: 'PAST_TIME', reason: 'BOOKING_LOCKED' });
+  });
+
+  it('rejects a patch containing date', async () => {
+    const response = await patch('seed-7', { date: addDays(today(), 2) });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: 'VALIDATION_ERROR', field: 'date' });
+  });
+
+  it('validates the merged booking', async () => {
+    const response = await patch('seed-7', { end: '12:30' });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ reason: 'TOO_LONG', field: 'end' });
+  });
+
+  it('conflictNext also applies to PATCH', async () => {
+    devControls.setConflictNext(true);
+    const response = await patch('seed-8', { start: '13:00', end: '14:00' });
+
+    expect(response.status).toBe(409);
+    const body = (await response.json()) as ApiErrorBody;
+    expect(body.conflictWith).toMatchObject({
+      start: '13:00',
+      end: '13:30',
+      title: 'Занято другим пользователем',
+    });
+    expect((await listTomorrow()).find((b) => b.id === 'seed-8')).toMatchObject({
+      start: '11:00',
+      end: '12:00',
+    });
+  });
+
+  it('honours the 500 flag', async () => {
+    devControls.setFailNext500(true);
+    expect((await patch('seed-7', { title: 'x' })).status).toBe(500);
+  });
+});

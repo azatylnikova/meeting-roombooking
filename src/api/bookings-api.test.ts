@@ -81,3 +81,18 @@ describe('bookingsApi.create', () => {
     expect(error).toMatchObject({ status: 400, code: 'PAST_TIME' });
   });
 });
+
+describe('bookingsApi.update', () => {
+  const tomorrow = () => addDays(formatLocalDate(new Date()), 1);
+
+  it('returns the updated booking', async () => {
+    const updated = await bookingsApi.update('seed-8', { start: '13:00', end: '14:00' });
+    expect(updated).toMatchObject({ id: 'seed-8', date: tomorrow(), start: '13:00', end: '14:00' });
+  });
+
+  it('rejects with a not-found ApiError for an unknown id', async () => {
+    const error = await bookingsApi.update('nope', { title: 'x' }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).isNotFound).toBe(true);
+  });
+});

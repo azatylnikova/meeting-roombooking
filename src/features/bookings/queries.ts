@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { bookingsApi } from '../../api/bookings-api';
-import type { CreateBookingInput } from '../../api/types';
+import type { CreateBookingInput, UpdateBookingInput } from '../../api/types';
 
 export const bookingKeys = {
   all: ['bookings'] as const,
@@ -25,5 +25,22 @@ export function useCreateBooking() {
     mutationFn: (input: CreateBookingInput) => bookingsApi.create(input),
     onSettled: (_data, _error, input) =>
       queryClient.invalidateQueries({ queryKey: bookingKeys.byDate(input.date) }),
+  });
+}
+
+export type UpdateBookingVariables = {
+  id: string;
+  /** Date of the booking, to refetch the right day. */
+  date: string;
+  patch: UpdateBookingInput;
+};
+
+/** Updates a booking; like create, refetches the date whatever the outcome. */
+export function useUpdateBooking() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, patch }: UpdateBookingVariables) => bookingsApi.update(id, patch),
+    onSettled: (_data, _error, { date }) =>
+      queryClient.invalidateQueries({ queryKey: bookingKeys.byDate(date) }),
   });
 }

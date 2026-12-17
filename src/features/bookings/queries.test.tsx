@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { ApiError } from '../../api/api-error';
 import { AppProviders, createQueryClient } from '../../app/providers';
 import { addDays, formatLocalDate } from '../../domain/time';
-import { useBookings, useCreateBooking } from './queries';
+import { useBookings, useCreateBooking, useUpdateBooking } from './queries';
 
 function setup(date: string) {
   const client = createQueryClient();
@@ -46,6 +46,34 @@ describe('useCreateBooking', () => {
     expect((error as ApiError).isConflict).toBe(true);
     await waitFor(() =>
       expect(result.current.bookings.dataUpdatedAt).toBeGreaterThan(fetchesBefore),
+    );
+  });
+});
+
+describe('useUpdateBooking', () => {
+  const tomorrow = addDays(formatLocalDate(new Date()), 1);
+
+  it('refetches bookings of the date after an update', async () => {
+    const client = createQueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <AppProviders client={client}>{children}</AppProviders>
+    );
+    const { result } = renderHook(
+      () => ({ bookings: useBookings(tomorrow), update: useUpdateBooking() }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.bookings.data).toHaveLength(2));
+
+    await act(async () => {
+      await result.current.update.mutateAsync({
+        id: 'seed-8',
+        date: tomorrow,
+        patch: { start: '13:00', end: '14:00' },
+      });
+    });
+
+    await waitFor(() =>
+      expect(result.current.bookings.data?.map((b) => b.start)).toEqual(['10:00', '13:00']),
     );
   });
 });

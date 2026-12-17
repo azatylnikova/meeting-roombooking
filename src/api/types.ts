@@ -15,3 +15,4 @@ export type ApiErrorBody = {
 };
 
 export type CreateBookingInput = Omit<Booking, 'id'>;
+export type UpdateBookingInput = Partial<Pick<Booking, 'start' | 'end' | 'title'>>;
