@@ -42,3 +42,43 @@
   background: var(--color-past);
   border: 1px solid transparent;
 }
+
+.booking {
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: var(--touch-target);
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  color: var(--color-busy-text);
+  background: var(--color-busy);
+  border: 1px solid var(--color-busy-text);
+  border-left-width: 4px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.bookingTime {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.bookingTitle {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bookingState {
+  font-size: 0.875rem;
+}
+
+.locked {
+  color: var(--color-past-text);
+  background: var(--color-past);
+  border-color: var(--color-past-text);
+}

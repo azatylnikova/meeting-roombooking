@@ -8,6 +8,7 @@ beforeAll(() => {
 afterEach(() => {
   server.resetHandlers();
   window.localStorage.clear();
+  vi.useRealTimers();
 });
 
 afterAll(() => {
