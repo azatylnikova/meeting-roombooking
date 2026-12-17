@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from './App';
 
@@ -31,6 +31,14 @@ describe('App', () => {
     expect(
       screen.getByRole('heading', { level: 2, name: 'Расписание на 17 декабря' }),
     ).toBeInTheDocument();
+  });
+
+  it('renders the slot grid inside the schedule section', () => {
+    render(<App />);
+    const schedule = screen.getByRole('region', { name: 'Расписание на 17 декабря' });
+    // now = 10:00: slots 09:00, 09:30, 10:00 are past
+    expect(within(schedule).getAllByRole('button', { name: /^Свободно / })).toHaveLength(15);
+    expect(within(schedule).getAllByText('Прошло')).toHaveLength(3);
   });
 
   it('shows the schedule title for the date from the URL', () => {

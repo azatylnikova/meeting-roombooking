@@ -1,6 +1,7 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { formatLocalDate } from '../domain/time';
 import { DateNavigator } from '../features/bookings/components/DateNavigator/DateNavigator';
+import { DayGrid } from '../features/bookings/components/DayGrid/DayGrid';
 import { ru } from '../i18n/ru';
 import { formatDayTitle } from '../shared/format';
 import { useDateParam } from '../shared/hooks/useDateParam';
@@ -12,6 +13,8 @@ export function App() {
   const today = formatLocalDate(now);
   const getToday = useCallback(() => formatLocalDate(now), [now]);
   const [date, setDate] = useDateParam(getToday);
+  // Selected slot start; passed to the booking form in step 14.
+  const [, setSelectedStart] = useState<string | null>(null);
 
   return (
     <div className={styles.layout}>
@@ -20,10 +23,11 @@ export function App() {
         <DateNavigator date={date} today={today} onChange={setDate} />
       </header>
       <main className={styles.main}>
-        <section aria-labelledby="schedule-title">
+        <section aria-labelledby="schedule-title" className={styles.schedule}>
           <h2 id="schedule-title" className={styles.sectionTitle}>
             {ru.grid.scheduleTitle(formatDayTitle(date))}
           </h2>
+          <DayGrid date={date} now={now} onSlotSelect={setSelectedStart} />
         </section>
       </main>
       <aside className={styles.aside} aria-labelledby="panel-title">

@@ -13,6 +13,9 @@ export const ru = {
   },
   grid: {
     scheduleTitle: (day: string) => `Расписание на ${day}`,
+    free: 'Свободно',
+    past: 'Прошло',
+    freeSlotLabel: (start: string, end: string) => `Свободно ${start}–${end}. Выбрать как начало`,
   },
   panel: {
     createTitle: 'Новая бронь',
