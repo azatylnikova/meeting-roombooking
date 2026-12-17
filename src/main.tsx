@@ -4,13 +4,25 @@ import { App } from './app/App';
 import './styles/tokens.css';
 import './styles/global.css';
 
-const rootElement = document.getElementById('root');
-if (!rootElement) {
-  throw new Error('Root element #root not found');
+/** Starts the MSW worker unless mocks are explicitly disabled (they stay on in production). */
+async function enableMocking(): Promise<void> {
+  if (import.meta.env.VITE_USE_MOCKS === 'false') {
+    return;
+  }
+  const { worker } = await import('./mocks/browser');
+  await worker.start({ onUnhandledRequest: 'bypass', quiet: true });
 }
 
-createRoot(rootElement).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+function render(): void {
+  const rootElement = document.getElementById('root');
+  if (!rootElement) {
+    throw new Error('Root element #root not found');
+  }
+  createRoot(rootElement).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+}
+
+void enableMocking().then(render);
