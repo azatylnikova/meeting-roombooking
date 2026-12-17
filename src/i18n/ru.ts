@@ -47,6 +47,12 @@ export const ru = {
   },
   panel: {
     createTitle: 'Новая бронь',
+    editTitle: 'Редактирование брони',
+    viewTitle: 'Бронь',
+    lockedHint: 'Бронь уже прошла или идёт — изменить нельзя',
+    becameLocked: 'Бронь уже началась — изменить нельзя',
+    cancel: 'Отмена',
+    close: 'Закрыть',
   },
   form: {
     start: 'Начало',
@@ -56,12 +62,14 @@ export const ru = {
     unavailable: '(недоступно)',
     counter: (length: number, max: number) => `${length}/${max}`,
     submitCreate: 'Забронировать',
+    submitSave: 'Сохранить',
     saving: 'Сохранение…',
     pastDate: 'Нельзя бронировать на прошедшую дату',
     waitForSchedule: 'Дождитесь загрузки расписания',
   },
   status: {
     created: (start: string, end: string) => `Бронь ${start}–${end} создана`,
+    saved: 'Бронь сохранена',
   },
   validation: {
     INVALID_DATE: 'Некорректная дата',
@@ -98,9 +106,16 @@ export const ru = {
     INTERNAL: SERVER_UNAVAILABLE,
     UNKNOWN: SERVER_UNAVAILABLE,
     NETWORK_ERROR: 'Нет соединения с сервером. Проверьте подключение и попробуйте снова.',
+    deletedWhileEditing:
+      'Эта бронь уже удалена. Данные формы сохранены — можно создать новую бронь.',
+    bookingLocked: 'Бронь уже началась — изменить нельзя',
     conflict: (b: Booking) =>
       `Это время только что заняли: ${b.start}–${b.end}${b.title ? ` «${b.title}»` : ''}. Выберите другое время.`,
-  } satisfies Record<ApiErrorKind, string> & { conflict: (b: Booking) => string },
+  } satisfies Record<ApiErrorKind, string> & {
+    deletedWhileEditing: string;
+    bookingLocked: string;
+    conflict: (b: Booking) => string;
+  },
 } as const;
 
 export type Messages = typeof ru;

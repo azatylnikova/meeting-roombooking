@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DevPanel } from '../dev-panel/DevPanel';
+import { isBookingLocked } from '../domain/booking-rules';
 import { formatLocalDate } from '../domain/time';
 import type { BookingFormHandle } from '../features/bookings/components/BookingForm/BookingForm';
-import { BookingPanel } from '../features/bookings/components/BookingPanel/BookingPanel';
+import {
+  BookingPanel,
+  type PanelMode,
+} from '../features/bookings/components/BookingPanel/BookingPanel';
 import { DateNavigator } from '../features/bookings/components/DateNavigator/DateNavigator';
 import { ScheduleSection } from '../features/bookings/components/ScheduleSection/ScheduleSection';
 import { useBookings } from '../features/bookings/queries';
@@ -20,8 +24,17 @@ export function App() {
   const [date, setDate] = useDateParam(getToday);
   const bookingsQuery = useBookings(date);
   const formRef = useRef<BookingFormHandle>(null);
-  // Selected booking id; opened in the panel in step 20.
-  const [, setSelectedBookingId] = useState<string | null>(null);
+
+  const [panelMode, setPanelMode] = useState<PanelMode>({ mode: 'create' });
+  // A slot picked while the panel shows no form; applied once the create form mounts.
+  const pendingStartRef = useRef<string | null>(null);
+  useEffect(() => {
+    const pendingStart = pendingStartRef.current;
+    if (pendingStart !== null && formRef.current) {
+      pendingStartRef.current = null;
+      formRef.current.selectStart(pendingStart);
+    }
+  }, [panelMode]);
 
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [conflictId, setConflictId] = useState<string | null>(null);
@@ -30,6 +43,21 @@ export function App() {
     const timeoutId = setTimeout(() => setHighlightedId(null), HIGHLIGHT_MS);
     return () => clearTimeout(timeoutId);
   }, [highlightedId]);
+
+  const handleSlotSelect = (start: string) => {
+    if (panelMode.mode === 'view') {
+      pendingStartRef.current = start;
+      setPanelMode({ mode: 'create' });
+      return;
+    }
+    formRef.current?.selectStart(start);
+  };
+
+  const handleBookingSelect = (id: string) => {
+    const booking = bookingsQuery.data?.find((b) => b.id === id);
+    if (!booking) return;
+    setPanelMode({ mode: isBookingLocked(booking, now) ? 'view' : 'edit', booking });
+  };
 
   return (
     <div className={styles.layout}>
@@ -43,19 +71,22 @@ export function App() {
           today={today}
           now={now}
           bookings={bookingsQuery.data}
+          editingId={panelMode.mode === 'edit' ? panelMode.booking.id : null}
           highlightedId={highlightedId}
           conflictId={conflictId}
           isPending={bookingsQuery.isPending}
           isFetching={bookingsQuery.isFetching}
           error={bookingsQuery.error}
           onRetry={() => void bookingsQuery.refetch()}
-          onSlotSelect={(start) => formRef.current?.selectStart(start)}
-          onBookingSelect={setSelectedBookingId}
+          onSlotSelect={handleSlotSelect}
+          onBookingSelect={handleBookingSelect}
         />
       </main>
       <aside className={styles.aside} aria-labelledby="panel-title">
         <BookingPanel
           formRef={formRef}
+          mode={panelMode}
+          onModeChange={setPanelMode}
           date={date}
           now={now}
           bookings={bookingsQuery.data}

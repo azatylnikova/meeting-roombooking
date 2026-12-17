@@ -1,18 +1,22 @@
-import { useEffect, useRef, useState, type Ref } from 'react';
-import { ApiError } from '../../../../api/api-error';
-import { normalizeTitle } from '../../../../domain/booking-rules';
+import { useEffect, useRef, type Ref } from 'react';
+import { isBookingLocked, normalizeTitle } from '../../../../domain/booking-rules';
 import type { Booking } from '../../../../domain/types';
 import { ru } from '../../../../i18n/ru';
-import { getErrorMessage } from '../../error-messages';
 import type { BookingFormValues } from '../../form/booking-resolver';
-import { useCreateBooking } from '../../queries';
+import { useCreateBooking, useUpdateBooking } from '../../queries';
+import { useSaveFeedback } from '../../use-save-feedback';
 import { BookingForm, type BookingFormHandle } from '../BookingForm/BookingForm';
 import styles from './BookingPanel.module.css';
 
-const STATUS_TIMEOUT_MS = 4000;
+export type PanelMode =
+  | { mode: 'create'; initialValues?: BookingFormValues }
+  | { mode: 'edit'; booking: Booking }
+  | { mode: 'view'; booking: Booking };
 
 type BookingPanelProps = {
   formRef?: Ref<BookingFormHandle>;
+  mode: PanelMode;
+  onModeChange: (mode: PanelMode) => void;
   date: string;
   now: Date;
   /** Bookings of the date; undefined while the schedule is loading or failed. */
@@ -24,8 +28,22 @@ type BookingPanelProps = {
   onConflict?: (id: string | null) => void;
 };
 
+const TITLES: Record<PanelMode['mode'], string> = {
+  create: ru.panel.createTitle,
+  edit: ru.panel.editTitle,
+  view: ru.panel.viewTitle,
+};
+
+const toFormValues = (b: Booking): BookingFormValues => ({
+  start: b.start,
+  end: b.end,
+  title: b.title ?? '',
+});
+
 export function BookingPanel({
   formRef,
+  mode,
+  onModeChange,
   date,
   now,
   bookings,
@@ -34,18 +52,30 @@ export function BookingPanel({
   onConflict,
 }: BookingPanelProps) {
   const createBooking = useCreateBooking();
+  const updateBooking = useUpdateBooking();
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const [status, setStatus] = useState<string | null>(null);
+  const feedback = useSaveFeedback(onConflict);
+  const { showStatus } = feedback;
 
+  // SPEC §9.8: an edited booking that has started meanwhile can only be viewed.
+  const lockedEditBooking =
+    mode.mode === 'edit' && isBookingLocked(mode.booking, now) ? mode.booking : null;
   useEffect(() => {
-    if (status === null) return;
-    const timeoutId = setTimeout(() => setStatus(null), STATUS_TIMEOUT_MS);
-    return () => clearTimeout(timeoutId);
-  }, [status]);
+    if (lockedEditBooking) {
+      onModeChange({ mode: 'view', booking: lockedEditBooking });
+      showStatus(ru.panel.becameLocked);
+    }
+  }, [lockedEditBooking, onModeChange, showStatus]);
 
-  const handleSubmit = async (values: BookingFormValues): Promise<boolean> => {
-    setStatus(null);
-    onConflict?.(null);
+  const succeed = (booking: Booking, message: string) => {
+    feedback.showStatus(message);
+    onSaved?.(booking.id);
+    onModeChange({ mode: 'create' });
+    headingRef.current?.focus();
+  };
+
+  const handleCreate = async (values: BookingFormValues): Promise<boolean> => {
+    feedback.startAttempt();
     try {
       const created = await createBooking.mutateAsync({
         date,
@@ -53,57 +83,116 @@ export function BookingPanel({
         end: values.end,
         title: normalizeTitle(values.title),
       });
-      setStatus(ru.status.created(created.start, created.end));
-      onSaved?.(created.id);
-      headingRef.current?.focus();
+      succeed(created, ru.status.created(created.start, created.end));
       return true;
     } catch (error) {
-      // The error is rendered from the mutation state; the form keeps its values.
-      // On 409 the date is refetched (onSettled), so client validation then shows OVERLAP.
-      if (error instanceof ApiError && error.isConflict) {
-        onConflict?.(error.body?.conflictWith?.id ?? null);
-      }
+      // The form keeps its values; on 409 the refetched schedule makes validation show OVERLAP.
+      feedback.fail(error);
       return false;
     }
   };
 
-  const { error: mutationError, reset: resetMutation } = createBooking;
-  const isConflict = mutationError instanceof ApiError && mutationError.isConflict;
+  const handleUpdate = (booking: Booking) => async (values: BookingFormValues) => {
+    feedback.startAttempt();
+    try {
+      const updated = await updateBooking.mutateAsync({
+        id: booking.id,
+        date: booking.date,
+        // An empty string clears the title on the server.
+        patch: { start: values.start, end: values.end, title: values.title.trim() },
+      });
+      succeed(updated, ru.status.saved);
+      return true;
+    } catch (error) {
+      const kind = feedback.fail(error, {
+        notFound: ru.errors.deletedWhileEditing,
+        locked: ru.errors.bookingLocked,
+      });
+      if (kind === 'notFound') onModeChange({ mode: 'create', initialValues: values });
+      if (kind === 'locked') onModeChange({ mode: 'view', booking });
+      return false;
+    }
+  };
 
-  const handleValuesChange = (field: keyof BookingFormValues) => {
-    if (!mutationError) return;
-    // A conflict concerns the time only: it stays until start or end changes.
-    if (isConflict && field === 'title') return;
-    resetMutation();
-    if (isConflict) onConflict?.(null);
+  const toCreate = () => onModeChange({ mode: 'create' });
+
+  const renderBody = () => {
+    switch (mode.mode) {
+      case 'view':
+        return (
+          <div className={styles.view}>
+            <p className={styles.viewTime}>
+              {ru.grid.timeRange(mode.booking.start, mode.booking.end)}
+            </p>
+            <p>{mode.booking.title ?? ru.grid.untitled}</p>
+            <p className={styles.hint}>{ru.panel.lockedHint}</p>
+            <button type="button" className={styles.button} onClick={toCreate}>
+              {ru.panel.close}
+            </button>
+          </div>
+        );
+      case 'edit':
+        return (
+          <BookingForm
+            key={`edit:${mode.booking.id}`}
+            ref={formRef}
+            date={date}
+            now={now}
+            bookings={bookings}
+            isSchedulePending={isSchedulePending}
+            editingId={mode.booking.id}
+            defaultValues={toFormValues(mode.booking)}
+            submitLabel={ru.form.submitSave}
+            onSubmit={handleUpdate(mode.booking)}
+            isSubmitting={updateBooking.isPending}
+            onValuesChange={feedback.onFieldChange}
+            actions={
+              <button
+                type="button"
+                className={styles.button}
+                disabled={updateBooking.isPending}
+                onClick={toCreate}
+              >
+                {ru.panel.cancel}
+              </button>
+            }
+          />
+        );
+      case 'create':
+        return (
+          <BookingForm
+            key="create"
+            ref={formRef}
+            date={date}
+            now={now}
+            bookings={bookings}
+            isSchedulePending={isSchedulePending}
+            defaultValues={mode.initialValues}
+            onSubmit={handleCreate}
+            isSubmitting={createBooking.isPending}
+            onValuesChange={feedback.onFieldChange}
+          />
+        );
+    }
   };
 
   return (
     <div className={styles.panel}>
       <h2 id="panel-title" ref={headingRef} tabIndex={-1} className={styles.title}>
-        {ru.panel.createTitle}
+        {TITLES[mode.mode]}
       </h2>
 
       <div role="status" aria-live="polite" className={styles.status}>
-        {status}
+        {feedback.status}
       </div>
 
-      {mutationError && (
+      {feedback.alert && (
         <div role="alert" className={styles.alert}>
-          {getErrorMessage(mutationError)}
+          {feedback.alert.message}
         </div>
       )}
 
-      <BookingForm
-        ref={formRef}
-        date={date}
-        now={now}
-        bookings={bookings}
-        isSchedulePending={isSchedulePending}
-        onSubmit={handleSubmit}
-        isSubmitting={createBooking.isPending}
-        onValuesChange={handleValuesChange}
-      />
+      {renderBody()}
     </div>
   );
 }

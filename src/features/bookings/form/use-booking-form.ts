@@ -8,12 +8,15 @@ import {
 
 export const EMPTY_BOOKING_FORM: BookingFormValues = { start: '', end: '', title: '' };
 
-export function useBookingForm(context: BookingFormContext) {
+export function useBookingForm(
+  context: BookingFormContext,
+  defaultValues: BookingFormValues = EMPTY_BOOKING_FORM,
+) {
   const form = useForm<BookingFormValues, BookingFormContext>({
     mode: 'onChange',
     resolver: bookingResolver,
     context,
-    defaultValues: EMPTY_BOOKING_FORM,
+    defaultValues,
   });
 
   // The rules depend on the context (bookings, time), not only on the values:

@@ -388,3 +388,173 @@ describe('409 conflict (SPEC §13.2 #3)', () => {
     expect(clash).toHaveAccessibleName(/Из другой вкладки/);
   });
 });
+
+describe('editing and viewing bookings', () => {
+  const TOMORROW_URL = '/?date=2026-12-18';
+
+  async function openInterview(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(
+      await screen.findByRole('button', { name: 'Бронь 11:00–12:00, Интервью. Редактировать' }),
+    );
+    return screen.getByRole('complementary', { name: 'Редактирование брони' });
+  }
+
+  it('edits an upcoming booking', async () => {
+    const user = userEvent.setup();
+    renderApp({ now: NOW, url: TOMORROW_URL });
+
+    const panel = await openInterview(user);
+    expect(within(panel).getByLabelText('Начало')).toHaveValue('11:00');
+    expect(within(panel).getByLabelText('Окончание')).toHaveValue('12:00');
+    expect(within(panel).getByLabelText('Название')).toHaveValue('Интервью');
+    const editing = screen.getByRole('button', { name: /^Бронь 11:00–12:00, Интервью/ });
+    expect(editing.className).toMatch(/editing/);
+
+    await user.selectOptions(within(panel).getByLabelText('Окончание'), '12:30');
+    await user.click(within(panel).getByRole('button', { name: 'Сохранить' }));
+
+    await waitFor(() =>
+      expect(within(panel).getByRole('status')).toHaveTextContent('Бронь сохранена'),
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Бронь 11:00–12:30, Интервью. Редактировать' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('complementary', { name: 'Новая бронь' })).toBe(panel);
+    expect(within(panel).getByLabelText('Начало')).toHaveValue('');
+    expect(within(panel).getByLabelText('Название')).toHaveValue('');
+    expect(within(panel).getByRole('heading', { level: 2 })).toHaveFocus();
+  });
+
+  it('clicking a free slot while editing changes the start', async () => {
+    const user = userEvent.setup();
+    renderApp({ now: NOW, url: TOMORROW_URL });
+    const panel = await openInterview(user);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Свободно 13:00–13:30. Выбрать как начало' }),
+    );
+
+    expect(within(panel).getByLabelText('Начало')).toHaveValue('13:00');
+    expect(within(panel).getByLabelText('Окончание')).toHaveValue('13:30');
+    expect(screen.getByRole('complementary', { name: 'Редактирование брони' })).toBe(panel);
+  });
+
+  it('"Отмена" returns to an empty create form', async () => {
+    const user = userEvent.setup();
+    renderApp({ now: NOW, url: TOMORROW_URL });
+    const panel = await openInterview(user);
+
+    await user.click(within(panel).getByRole('button', { name: 'Отмена' }));
+
+    expect(screen.getByRole('complementary', { name: 'Новая бронь' })).toBe(panel);
+    expect(within(panel).getByLabelText('Начало')).toHaveValue('');
+    expect(within(panel).getByLabelText('Название')).toHaveValue('');
+  });
+
+  it('opens an ongoing booking read-only', async () => {
+    const user = userEvent.setup();
+    renderApp({ now: NOW });
+
+    await user.click(
+      await screen.findByRole('button', { name: /^Бронь 09:30–10:30, Стендап команды/ }),
+    );
+
+    const panel = screen.getByRole('complementary', { name: 'Бронь' });
+    expect(within(panel).queryByRole('combobox')).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('textbox')).not.toBeInTheDocument();
+    expect(within(panel).getByText('09:30–10:30')).toBeInTheDocument();
+    expect(within(panel).getByText('Стендап команды')).toBeInTheDocument();
+    expect(
+      within(panel).getByText('Бронь уже прошла или идёт — изменить нельзя'),
+    ).toBeInTheDocument();
+
+    await user.click(within(panel).getByRole('button', { name: 'Закрыть' }));
+    expect(screen.getByRole('complementary', { name: 'Новая бронь' })).toBe(panel);
+  });
+
+  it('opens a past booking read-only (SPEC §13.2 #7)', async () => {
+    const user = userEvent.setup();
+    renderApp({ now: NOW, url: '/?date=2026-12-16' });
+
+    await user.click(await screen.findByRole('button', { name: /^Бронь 10:00–11:00, Планёрка/ }));
+
+    const panel = screen.getByRole('complementary', { name: 'Бронь' });
+    expect(within(panel).queryByRole('combobox')).not.toBeInTheDocument();
+    expect(within(panel).getByText('Планёрка')).toBeInTheDocument();
+  });
+
+  it('a free slot click in view mode starts a new booking', async () => {
+    const user = userEvent.setup();
+    renderApp({ now: NOW });
+    await user.click(
+      await screen.findByRole('button', { name: /^Бронь 09:30–10:30, Стендап команды/ }),
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Свободно 13:00–13:30. Выбрать как начало' }),
+    );
+
+    const panel = screen.getByRole('complementary', { name: 'Новая бронь' });
+    expect(within(panel).getByLabelText('Начало')).toHaveValue('13:00');
+    expect(within(panel).getByLabelText('Окончание')).toHaveFocus();
+  });
+
+  it('a booking deleted meanwhile → alert, create mode with the values kept (SPEC §13.2 #4)', async () => {
+    const user = userEvent.setup();
+    renderApp({ now: NOW, url: TOMORROW_URL });
+    const panel = await openInterview(user);
+    await user.clear(within(panel).getByLabelText('Название'));
+    await user.type(within(panel).getByLabelText('Название'), 'Интервью 2');
+
+    bookingStore.remove('seed-8');
+    await user.click(within(panel).getByRole('button', { name: 'Сохранить' }));
+
+    expect(await within(panel).findByRole('alert')).toHaveTextContent('уже удалена');
+    expect(screen.getByRole('complementary', { name: 'Новая бронь' })).toBe(panel);
+    expect(within(panel).getByLabelText('Начало')).toHaveValue('11:00');
+    expect(within(panel).getByLabelText('Окончание')).toHaveValue('12:00');
+    expect(within(panel).getByLabelText('Название')).toHaveValue('Интервью 2');
+    expect(within(panel).getByRole('button', { name: 'Забронировать' })).toBeInTheDocument();
+  });
+
+  it('a 409 while editing keeps the values and marks the clash', async () => {
+    const user = userEvent.setup();
+    devControls.setConflictNext(true);
+    renderApp({ now: NOW, url: TOMORROW_URL });
+    const panel = await openInterview(user);
+    await user.selectOptions(within(panel).getByLabelText('Начало'), '13:00');
+
+    await user.click(within(panel).getByRole('button', { name: 'Сохранить' }));
+
+    expect(await within(panel).findByRole('alert')).toHaveTextContent('только что заняли');
+    expect(screen.getByRole('complementary', { name: 'Редактирование брони' })).toBe(panel);
+    expect(within(panel).getByLabelText('Начало')).toHaveValue('13:00');
+    expect(within(panel).getByLabelText('Окончание')).toHaveValue('13:30');
+    expect(within(panel).getByLabelText('Название')).toHaveValue('Интервью');
+    const clash = await screen.findByRole('button', {
+      name: /^Бронь 13:00–13:30, Занято другим пользователем/,
+    });
+    expect(within(clash).getByText('Конфликт')).toBeInTheDocument();
+  });
+
+  it('a booking locked meanwhile → alert and view mode', async () => {
+    const user = userEvent.setup();
+    renderApp({ now: NOW, url: TOMORROW_URL });
+    const panel = await openInterview(user);
+    server.use(
+      http.patch('/api/bookings/:id', () =>
+        HttpResponse.json(
+          { code: 'PAST_TIME', reason: 'BOOKING_LOCKED', message: 'Locked' },
+          { status: 400 },
+        ),
+      ),
+    );
+
+    await user.click(within(panel).getByRole('button', { name: 'Сохранить' }));
+
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(
+      'Бронь уже началась — изменить нельзя',
+    );
+    expect(screen.getByRole('complementary', { name: 'Бронь' })).toBe(panel);
+  });
+});

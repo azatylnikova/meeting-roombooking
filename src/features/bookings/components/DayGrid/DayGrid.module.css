@@ -108,3 +108,9 @@
   font-weight: 600;
   color: var(--color-error);
 }
+
+.editing {
+  color: var(--color-accent-text);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}

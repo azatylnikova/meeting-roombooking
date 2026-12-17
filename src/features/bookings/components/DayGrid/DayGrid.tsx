@@ -11,6 +11,8 @@ type DayGridProps = {
   date: string;
   now: Date;
   bookings: Booking[];
+  /** Booking currently open in the panel for editing. */
+  editingId?: string | null;
   /** Booking to flash after a successful save. */
   highlightedId?: string | null;
   /** Booking that caused the last 409. */
@@ -28,6 +30,7 @@ export function DayGrid({
   date,
   now,
   bookings,
+  editingId,
   highlightedId,
   conflictId,
   onSlotSelect,
@@ -72,6 +75,7 @@ export function DayGrid({
         const className = [
           styles.booking,
           locked && styles.locked,
+          booking.id === editingId && styles.editing,
           booking.id === highlightedId && styles.highlight,
           isConflict && styles.conflict,
         ]

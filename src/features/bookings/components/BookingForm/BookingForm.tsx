@@ -1,4 +1,12 @@
-import { useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import {
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { SLOT_STEP_MIN, TITLE_MAX_LENGTH } from '../../../../domain/constants';
 import { getEndOptions, getStartOptions } from '../../../../domain/slots';
 import { compareDates, formatLocalDate, fromMinutes, toMinutes } from '../../../../domain/time';
@@ -26,6 +34,13 @@ type BookingFormProps = {
   isSubmitting?: boolean;
   /** Called on any user change of a field, with the field's name. */
   onValuesChange?: (field: keyof BookingFormValues) => void;
+  /** Id of the booking being edited: it neither blocks options nor conflicts (R9). */
+  editingId?: string;
+  /** Initial values; the form is remounted (via key) to load other values. */
+  defaultValues?: BookingFormValues;
+  submitLabel?: string;
+  /** Extra buttons rendered next to submit (e.g. cancel). */
+  actions?: ReactNode;
 };
 
 const NO_BOOKINGS: Booking[] = [];
@@ -49,6 +64,10 @@ export function BookingForm({
   onSubmit,
   isSubmitting = false,
   onValuesChange,
+  editingId,
+  defaultValues,
+  submitLabel = ru.form.submitCreate,
+  actions,
 }: BookingFormProps) {
   const ids = {
     start: useId(),
@@ -62,11 +81,10 @@ export function BookingForm({
   const existing = bookings ?? NO_BOOKINGS;
   const isPastDate = compareDates(date, formatLocalDate(now)) < 0;
 
-  const { watch, setValue, formState, handleSubmit, reset } = useBookingForm({
-    date,
-    existing,
-    now,
-  });
+  const { watch, setValue, formState, handleSubmit, reset } = useBookingForm(
+    { date, existing, now, editingId },
+    defaultValues,
+  );
   const { errors, touchedFields, isSubmitted, isValid } = formState;
   const { start, end, title } = watch();
 
@@ -77,8 +95,8 @@ export function BookingForm({
     if (focusEndRequest > 0) endSelectRef.current?.focus();
   }, [focusEndRequest]);
 
-  const startOptions = withCurrentValue(getStartOptions(date, existing, now), start);
-  const endOptions = withCurrentValue(getEndOptions(start, date, existing, now), end);
+  const startOptions = withCurrentValue(getStartOptions(date, existing, now, editingId), start);
+  const endOptions = withCurrentValue(getEndOptions(start, date, existing, now, editingId), end);
 
   const setField = (field: keyof BookingFormValues, value: string) => {
     setValue(field, value, setOptions);
@@ -90,7 +108,7 @@ export function BookingForm({
     setValue('start', nextStart, setOptions);
     setValue(
       'end',
-      pickEnd(nextStart, end, getEndOptions(nextStart, date, existing, now)),
+      pickEnd(nextStart, end, getEndOptions(nextStart, date, existing, now, editingId)),
       setOptions,
     );
   };
@@ -213,9 +231,12 @@ export function BookingForm({
 
       {rootError && <p className={styles.error}>{rootError}</p>}
 
-      <button type="submit" className={styles.submit} disabled={!canSubmit}>
-        {isSubmitting ? ru.form.saving : ru.form.submitCreate}
-      </button>
+      <div className={styles.actions}>
+        <button type="submit" className={styles.submit} disabled={!canSubmit}>
+          {isSubmitting ? ru.form.saving : submitLabel}
+        </button>
+        {actions}
+      </div>
     </form>
   );
 }
