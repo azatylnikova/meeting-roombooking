@@ -1,12 +1,15 @@
-export type ApiErrorCode = 'VALIDATION_ERROR' | 'CONFLICT' | 'NOT_FOUND' | 'PAST_TIME' | 'INTERNAL';
+import type { ValidationField, ValidationIssueCode } from '../domain/booking-rules';
+import type { Booking } from '../domain/types';
 
-export type ApiErrorField = 'date' | 'start' | 'end' | 'title';
+export type ApiErrorCode = 'VALIDATION_ERROR' | 'CONFLICT' | 'NOT_FOUND' | 'PAST_TIME' | 'INTERNAL';
 
 export type ApiErrorBody = {
   code: ApiErrorCode;
   /** Fallback text; the UI never shows it directly. */
   message: string;
-  field?: ApiErrorField;
-  /** Exact domain issue code; narrowed to ValidationIssueCode in step 11. */
-  reason?: string;
+  field?: ValidationField;
+  /** Exact domain issue code. */
+  reason?: ValidationIssueCode;
+  /** Only for 409. */
+  conflictWith?: Booking;
 };
