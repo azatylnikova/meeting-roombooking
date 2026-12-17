@@ -1,6 +1,8 @@
+import type { ApiErrorKind } from '../api/api-error';
 import type { BookingTimeState } from '../domain/booking-rules';
 
 const UNTITLED = 'Без названия';
+const SERVER_UNAVAILABLE = 'Сервер временно недоступен. Попробуйте ещё раз.';
 
 const bookingStateSuffix: Record<BookingTimeState, string> = {
   upcoming: 'Редактировать',
@@ -11,6 +13,7 @@ const bookingStateSuffix: Record<BookingTimeState, string> = {
 export const ru = {
   common: {
     appTitle: 'Переговорная',
+    retry: 'Повторить',
   },
   dateNav: {
     label: 'Выбор даты',
@@ -27,6 +30,10 @@ export const ru = {
     past: 'Прошло',
     ongoing: 'Идёт',
     untitled: UNTITLED,
+    loading: 'Загрузка расписания…',
+    refreshing: 'Обновление…',
+    empty: 'На эту дату бронирований нет',
+    emptyPast: 'В этот день бронирований не было',
     timeRange: (start: string, end: string) => `${start}–${end}`,
     freeSlotLabel: (start: string, end: string) => `Свободно ${start}–${end}. Выбрать как начало`,
     bookingLabel: (
@@ -39,6 +46,15 @@ export const ru = {
   panel: {
     createTitle: 'Новая бронь',
   },
+  errors: {
+    VALIDATION_ERROR: 'Проверьте введённые данные.',
+    CONFLICT: 'Это время уже занято. Выберите другое время.',
+    NOT_FOUND: 'Бронь не найдена.',
+    PAST_TIME: 'Это время уже прошло',
+    INTERNAL: SERVER_UNAVAILABLE,
+    UNKNOWN: SERVER_UNAVAILABLE,
+    NETWORK_ERROR: 'Нет соединения с сервером. Проверьте подключение и попробуйте снова.',
+  } satisfies Record<ApiErrorKind, string>,
 } as const;
 
 export type Messages = typeof ru;
