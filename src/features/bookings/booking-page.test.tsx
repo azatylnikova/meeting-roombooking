@@ -746,3 +746,18 @@ describe('changing the date with a filled form', () => {
     expect(screen.getByRole('complementary', { name: 'Новая бронь' })).toBe(panel);
   });
 });
+
+describe('SPEC §13.2 #5: load error from the demo controls', () => {
+  it('shows the error block and recovers with "Повторить"', async () => {
+    const user = userEvent.setup();
+    devControls.setFailNext500(true);
+    renderApp({ now: NOW });
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Сервер временно недоступен. Попробуйте ещё раз.');
+
+    await user.click(within(alert).getByRole('button', { name: 'Повторить' }));
+
+    expect(await screen.findByRole('button', { name: /Стендап команды/ })).toBeInTheDocument();
+  });
+});

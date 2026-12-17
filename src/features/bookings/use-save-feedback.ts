@@ -5,7 +5,7 @@ import type { BookingFormValues } from './form/booking-resolver';
 
 const STATUS_TIMEOUT_MS = 4000;
 
-export type SaveErrorKind = 'conflict' | 'notFound' | 'locked' | 'other';
+type SaveErrorKind = 'conflict' | 'notFound' | 'locked' | 'other';
 
 export function classifySaveError(error: unknown): SaveErrorKind {
   if (!(error instanceof ApiError)) return 'other';

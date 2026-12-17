@@ -4,7 +4,7 @@ export const DELAY_OPTIONS = [0, 500, 2000] as const;
 export type DelayMs = (typeof DELAY_OPTIONS)[number];
 const DEFAULT_DELAY: DelayMs = 500;
 
-export type DevControlsState = {
+type DevControlsState = {
   delayMs: DelayMs;
   failNext500: boolean;
   failNextNetwork: boolean;

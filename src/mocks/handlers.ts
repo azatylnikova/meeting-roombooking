@@ -18,7 +18,7 @@ const CONFLICT_TITLE = 'Занято другим пользователем';
 
 type Patch = { start?: string; end?: string; title?: string };
 
-export function errorResponse(status: number, body: ApiErrorBody) {
+function errorResponse(status: number, body: ApiErrorBody) {
   return HttpResponse.json(body, { status });
 }
 

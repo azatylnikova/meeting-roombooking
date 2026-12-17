@@ -45,7 +45,7 @@ export type BookingDraft = {
   title?: string;
 };
 
-export type ValidationContext = {
+type ValidationContext = {
   existing: Booking[];
   now: Date;
   editingId?: string;

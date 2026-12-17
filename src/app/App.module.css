@@ -9,6 +9,8 @@
   max-width: 1280px;
   margin: 0 auto;
   padding: var(--space-4);
+  /* Room for the fixed Demo controls so they never cover the last buttons. */
+  padding-bottom: calc(var(--touch-target) + 2 * var(--space-5));
 }
 
 .header {

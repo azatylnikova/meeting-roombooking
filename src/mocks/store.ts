@@ -4,8 +4,8 @@ import { createSeed } from './seed';
 
 export const STORAGE_KEY = 'mrb:bookings:v1';
 
-export type NewBooking = Omit<Booking, 'id'>;
-export type BookingPatch = Partial<Omit<Booking, 'id'>>;
+type NewBooking = Omit<Booking, 'id'>;
+type BookingPatch = Partial<Omit<Booking, 'id'>>;
 
 export type BookingStore = {
   listByDate(date: string): Booking[];

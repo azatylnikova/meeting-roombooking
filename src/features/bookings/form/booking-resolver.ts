@@ -18,7 +18,7 @@ export type BookingFormContext = {
 
 type FormField = keyof BookingFormValues;
 
-export function getValidationMessage(issue: ValidationIssue): string {
+function getValidationMessage(issue: ValidationIssue): string {
   if (issue.code === 'OVERLAP') {
     return ru.validation.OVERLAP(issue.conflictWith);
   }

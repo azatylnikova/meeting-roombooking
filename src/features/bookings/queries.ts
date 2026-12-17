@@ -28,7 +28,7 @@ export function useCreateBooking() {
   });
 }
 
-export type UpdateBookingVariables = {
+type UpdateBookingVariables = {
   id: string;
   /** Date of the booking, to refetch the right day. */
   date: string;
@@ -45,7 +45,7 @@ export function useUpdateBooking() {
   });
 }
 
-export type DeleteBookingVariables = {
+type DeleteBookingVariables = {
   id: string;
   /** Date of the booking, to refetch the right day. */
   date: string;

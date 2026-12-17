@@ -1,7 +1,7 @@
 import { toMinutes } from '../../../../domain/time';
 import { ru } from '../../../../i18n/ru';
 
-export type TimeOption = { value: string; label: string };
+type TimeOption = { value: string; label: string };
 
 /**
  * Options for a time <select>. A current value missing from the list (e.g. taken
