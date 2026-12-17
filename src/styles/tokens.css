@@ -1,0 +1,39 @@
+:root {
+  /* Colors (text on --color-bg / --color-surface has contrast >= 4.5:1) */
+  --color-bg: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-text: #1b1f24;
+  --color-text-muted: #545d68;
+  --color-border: #c9ced6;
+  --color-accent: #1a56c4;
+  --color-accent-text: #ffffff;
+  --color-free: #e6f4ea;
+  --color-free-text: #145c2c;
+  --color-busy: #e3ebfb;
+  --color-busy-text: #163e8c;
+  --color-past: #eceef1;
+  --color-past-text: #4d5560;
+  --color-error: #b3261e;
+  --color-error-bg: #fdecea;
+  --color-success: #1e6b34;
+  --color-success-bg: #e6f4ea;
+  --focus: #1a56c4;
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* Radii */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+
+  /* Focus ring */
+  --focus-width: 2px;
+
+  /* Touch target */
+  --touch-target: 44px;
+}
