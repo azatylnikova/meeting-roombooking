@@ -1,5 +1,8 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { formatLocalDate } from '../domain/time';
+import type { Booking } from '../domain/types';
+import type { BookingFormHandle } from '../features/bookings/components/BookingForm/BookingForm';
+import { BookingPanel } from '../features/bookings/components/BookingPanel/BookingPanel';
 import { DateNavigator } from '../features/bookings/components/DateNavigator/DateNavigator';
 import { ScheduleSection } from '../features/bookings/components/ScheduleSection/ScheduleSection';
 import { useBookings } from '../features/bookings/queries';
@@ -8,14 +11,15 @@ import { useDateParam } from '../shared/hooks/useDateParam';
 import { useNow } from '../shared/hooks/useNow';
 import styles from './App.module.css';
 
+const NO_BOOKINGS: Booking[] = [];
+
 export function App() {
   const now = useNow();
   const today = formatLocalDate(now);
   const getToday = useCallback(() => formatLocalDate(now), [now]);
   const [date, setDate] = useDateParam(getToday);
   const bookingsQuery = useBookings(date);
-  // Selected slot start; passed to the booking form in step 14.
-  const [, setSelectedStart] = useState<string | null>(null);
+  const formRef = useRef<BookingFormHandle>(null);
   // Selected booking id; opened in the panel in step 20.
   const [, setSelectedBookingId] = useState<string | null>(null);
 
@@ -35,14 +39,17 @@ export function App() {
           isFetching={bookingsQuery.isFetching}
           error={bookingsQuery.error}
           onRetry={() => void bookingsQuery.refetch()}
-          onSlotSelect={setSelectedStart}
+          onSlotSelect={(start) => formRef.current?.selectStart(start)}
           onBookingSelect={setSelectedBookingId}
         />
       </main>
       <aside className={styles.aside} aria-labelledby="panel-title">
-        <h2 id="panel-title" className={styles.sectionTitle}>
-          {ru.panel.createTitle}
-        </h2>
+        <BookingPanel
+          formRef={formRef}
+          date={date}
+          now={now}
+          bookings={bookingsQuery.data ?? NO_BOOKINGS}
+        />
       </aside>
     </div>
   );

@@ -123,3 +123,21 @@ describe('schedule states', () => {
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(''));
   });
 });
+
+describe('booking panel', () => {
+  it('clicking a free slot fills start and end and focuses end', async () => {
+    const user = userEvent.setup();
+    renderApp({ now: NOW });
+    const panel = screen.getByRole('complementary', { name: 'Новая бронь' });
+    await screen.findByRole('button', { name: /Стендап команды/ });
+
+    await user.click(
+      screen.getByRole('button', { name: 'Свободно 13:00–13:30. Выбрать как начало' }),
+    );
+
+    expect(within(panel).getByLabelText('Начало')).toHaveValue('13:00');
+    const end = within(panel).getByLabelText('Окончание');
+    expect(end).toHaveValue('13:30');
+    expect(end).toHaveFocus();
+  });
+});

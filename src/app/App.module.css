@@ -38,9 +38,6 @@
   border-radius: var(--radius-md);
 }
 
-.sectionTitle {
-  font-size: 1.25rem;
-}
 
 @media (min-width: 900px) {
   .layout {

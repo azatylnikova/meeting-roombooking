@@ -46,6 +46,15 @@ export const ru = {
   panel: {
     createTitle: 'Новая бронь',
   },
+  form: {
+    start: 'Начало',
+    end: 'Окончание',
+    title: 'Название',
+    choose: '— выберите —',
+    unavailable: '(недоступно)',
+    counter: (length: number, max: number) => `${length}/${max}`,
+    submitCreate: 'Забронировать',
+  },
   errors: {
     VALIDATION_ERROR: 'Проверьте введённые данные.',
     CONFLICT: 'Это время уже занято. Выберите другое время.',
