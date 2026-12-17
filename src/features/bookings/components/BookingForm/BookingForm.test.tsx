@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef, type ComponentProps } from 'react';
 import type { Booking } from '../../../../domain/types';
@@ -112,9 +112,54 @@ describe('BookingForm', () => {
     expect(endSelect()).toHaveValue('13:30');
     expect(endSelect()).toHaveFocus();
   });
+});
 
-  it('has a disabled submit button for now', () => {
-    renderForm();
+describe('BookingForm validation', () => {
+  it('disables submit until a valid interval is chosen', async () => {
+    const { startSelect, user } = renderForm();
+    const submit = screen.getByRole('button', { name: 'Забронировать' });
+    expect(submit).toBeDisabled();
+
+    await user.selectOptions(startSelect(), '13:00');
+
+    await waitFor(() => expect(submit).toBeEnabled());
+  });
+
+  it('caps the title at 100 characters', async () => {
+    const { user } = renderForm();
+    await user.type(screen.getByLabelText('Название'), 'a'.repeat(101));
+    expect(screen.getByText('100/100')).toBeInTheDocument();
+  });
+
+  it('shows a field error linked via aria-describedby after interaction', async () => {
+    const { startSelect, endSelect, user } = renderForm();
+    await user.selectOptions(startSelect(), '13:00');
+    await user.selectOptions(endSelect(), '');
+
+    const end = endSelect();
+    await waitFor(() => expect(end).toHaveAttribute('aria-invalid', 'true'));
+    const errorId = end.getAttribute('aria-describedby') ?? '';
+    expect(document.getElementById(errorId)).toHaveTextContent('Выберите время');
+  });
+
+  it('does not show errors before interaction', () => {
+    const { startSelect } = renderForm();
+    expect(startSelect()).not.toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByText('Выберите время')).not.toBeInTheDocument();
+  });
+
+  it('disables everything on a past date', () => {
+    renderForm({ date: '2026-12-16', bookings: [] });
+    expect(screen.getByText('Нельзя бронировать на прошедшую дату')).toBeInTheDocument();
+    expect(screen.getByLabelText('Начало')).toBeDisabled();
+    expect(screen.getByLabelText('Окончание')).toBeDisabled();
+    expect(screen.getByLabelText('Название')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Забронировать' })).toBeDisabled();
+  });
+
+  it('disables submit while the schedule is loading', () => {
+    renderForm({ bookings: undefined, isSchedulePending: true });
+    expect(screen.getByText('Дождитесь загрузки расписания')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Забронировать' })).toBeDisabled();
   });
 });

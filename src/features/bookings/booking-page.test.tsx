@@ -141,3 +141,34 @@ describe('booking panel', () => {
     expect(end).toHaveFocus();
   });
 });
+
+describe('booking form availability', () => {
+  it('disables the form on a past date', async () => {
+    renderApp({ now: NOW, url: '/?date=2026-12-16' });
+    const panel = screen.getByRole('complementary', { name: 'Новая бронь' });
+
+    expect(within(panel).getByText('Нельзя бронировать на прошедшую дату')).toBeInTheDocument();
+    expect(within(panel).getByLabelText('Начало')).toBeDisabled();
+    expect(within(panel).getByLabelText('Окончание')).toBeDisabled();
+    expect(within(panel).getByLabelText('Название')).toBeDisabled();
+    expect(within(panel).getByRole('button', { name: 'Забронировать' })).toBeDisabled();
+  });
+
+  it('disables submit with a hint while the schedule is loading', async () => {
+    server.use(
+      http.get('/api/bookings', async () => {
+        await delay(50);
+        return HttpResponse.json([]);
+      }),
+    );
+    renderApp({ now: NOW });
+    const panel = screen.getByRole('complementary', { name: 'Новая бронь' });
+
+    expect(within(panel).getByText('Дождитесь загрузки расписания')).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Забронировать' })).toBeDisabled();
+
+    await waitFor(() =>
+      expect(within(panel).queryByText('Дождитесь загрузки расписания')).not.toBeInTheDocument(),
+    );
+  });
+});

@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
 import { formatLocalDate } from '../domain/time';
-import type { Booking } from '../domain/types';
 import type { BookingFormHandle } from '../features/bookings/components/BookingForm/BookingForm';
 import { BookingPanel } from '../features/bookings/components/BookingPanel/BookingPanel';
 import { DateNavigator } from '../features/bookings/components/DateNavigator/DateNavigator';
@@ -10,8 +9,6 @@ import { ru } from '../i18n/ru';
 import { useDateParam } from '../shared/hooks/useDateParam';
 import { useNow } from '../shared/hooks/useNow';
 import styles from './App.module.css';
-
-const NO_BOOKINGS: Booking[] = [];
 
 export function App() {
   const now = useNow();
@@ -48,7 +45,8 @@ export function App() {
           formRef={formRef}
           date={date}
           now={now}
-          bookings={bookingsQuery.data ?? NO_BOOKINGS}
+          bookings={bookingsQuery.data}
+          isSchedulePending={bookingsQuery.isPending}
         />
       </aside>
     </div>

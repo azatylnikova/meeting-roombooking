@@ -8,16 +8,30 @@ type BookingPanelProps = {
   formRef?: Ref<BookingFormHandle>;
   date: string;
   now: Date;
-  bookings: Booking[];
+  /** Bookings of the date; undefined while the schedule is loading or failed. */
+  bookings: Booking[] | undefined;
+  isSchedulePending: boolean;
 };
 
-export function BookingPanel({ formRef, date, now, bookings }: BookingPanelProps) {
+export function BookingPanel({
+  formRef,
+  date,
+  now,
+  bookings,
+  isSchedulePending,
+}: BookingPanelProps) {
   return (
     <div className={styles.panel}>
       <h2 id="panel-title" tabIndex={-1} className={styles.title}>
         {ru.panel.createTitle}
       </h2>
-      <BookingForm ref={formRef} date={date} now={now} bookings={bookings} />
+      <BookingForm
+        ref={formRef}
+        date={date}
+        now={now}
+        bookings={bookings}
+        isSchedulePending={isSchedulePending}
+      />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import type { ApiErrorKind } from '../api/api-error';
-import type { BookingTimeState } from '../domain/booking-rules';
+import type { BookingTimeState, ValidationIssueCode } from '../domain/booking-rules';
+import type { Booking } from '../domain/types';
 
 const UNTITLED = 'Без названия';
 const SERVER_UNAVAILABLE = 'Сервер временно недоступен. Попробуйте ещё раз.';
@@ -54,7 +55,26 @@ export const ru = {
     unavailable: '(недоступно)',
     counter: (length: number, max: number) => `${length}/${max}`,
     submitCreate: 'Забронировать',
+    pastDate: 'Нельзя бронировать на прошедшую дату',
+    waitForSchedule: 'Дождитесь загрузки расписания',
   },
+  validation: {
+    INVALID_DATE: 'Некорректная дата',
+    INVALID_TIME: 'Выберите время',
+    NOT_ALIGNED: 'Время должно быть кратно 30 минутам',
+    OUTSIDE_WORKING_HOURS: 'Бронирование возможно с 09:00 до 18:00',
+    START_NOT_BEFORE_END: 'Окончание должно быть позже начала',
+    TOO_SHORT: 'Минимальная длительность — 30 минут',
+    TOO_LONG: 'Максимальная длительность — 2 часа',
+    PAST_DATE: 'Нельзя бронировать на прошедшую дату',
+    PAST_TIME: 'Это время уже прошло',
+    BOOKING_LOCKED: 'Бронь уже началась — изменить нельзя',
+    OVERLAP: (conflictWith?: Booking) =>
+      conflictWith
+        ? `Время занято: ${conflictWith.start}–${conflictWith.end}${conflictWith.title ? ` «${conflictWith.title}»` : ''}`
+        : 'Время занято другой бронью',
+    TITLE_TOO_LONG: 'Название — не длиннее 100 символов',
+  } satisfies Record<ValidationIssueCode, string | ((conflictWith?: Booking) => string)>,
   errors: {
     VALIDATION_ERROR: 'Проверьте введённые данные.',
     CONFLICT: 'Это время уже занято. Выберите другое время.',

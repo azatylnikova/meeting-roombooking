@@ -53,3 +53,19 @@
   border-color: var(--color-border);
   cursor: not-allowed;
 }
+
+.note {
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text-muted);
+  background: var(--color-past);
+  border-radius: var(--radius-sm);
+}
+
+.error {
+  font-size: 0.875rem;
+  color: var(--color-error);
+}
+
+.control[aria-invalid='true'] {
+  border-color: var(--color-error);
+}
