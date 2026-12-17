@@ -5,6 +5,7 @@ describe('App', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 11, 17, 10, 0));
+    window.history.replaceState({}, '', '/');
   });
 
   afterEach(() => {
@@ -28,6 +29,14 @@ describe('App', () => {
     expect(screen.getByRole('region', { name: 'Расписание на 17 декабря' })).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { level: 2, name: 'Расписание на 17 декабря' }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the schedule title for the date from the URL', () => {
+    window.history.replaceState({}, '', '/?date=2026-12-20');
+    render(<App />);
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Расписание на 20 декабря' }),
     ).toBeInTheDocument();
   });
 });

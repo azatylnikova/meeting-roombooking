@@ -1,10 +1,15 @@
+import { useCallback } from 'react';
 import { formatLocalDate } from '../domain/time';
 import { ru } from '../i18n/ru';
 import { formatDayTitle } from '../shared/format';
+import { useDateParam } from '../shared/hooks/useDateParam';
+import { useNow } from '../shared/hooks/useNow';
 import styles from './App.module.css';
 
 export function App() {
-  const today = formatLocalDate(new Date());
+  const now = useNow();
+  const getToday = useCallback(() => formatLocalDate(now), [now]);
+  const [date] = useDateParam(getToday);
 
   return (
     <div className={styles.layout}>
@@ -14,7 +19,7 @@ export function App() {
       <main className={styles.main}>
         <section aria-labelledby="schedule-title">
           <h2 id="schedule-title" className={styles.sectionTitle}>
-            {ru.grid.scheduleTitle(formatDayTitle(today))}
+            {ru.grid.scheduleTitle(formatDayTitle(date))}
           </h2>
         </section>
       </main>
