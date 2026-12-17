@@ -69,6 +69,24 @@ export function isBookingLocked(b: Booking, now: Date): boolean {
   return getBookingTimeState(b, now) !== 'upcoming';
 }
 
+type TimeRange = { start: string; end: string };
+
+/** R6: strict overlap; bookings that only touch at a boundary do not overlap. */
+export function isOverlapping(a: TimeRange, b: TimeRange): boolean {
+  return toMinutes(a.start) < toMinutes(b.end) && toMinutes(b.start) < toMinutes(a.end);
+}
+
+/** First (by start) booking of the same date that overlaps the range, excluding `editingId` (R9). */
+function findConflict(
+  draft: BookingDraft,
+  existing: Booking[],
+  editingId: string | undefined,
+): Booking | undefined {
+  return existing
+    .filter((b) => b.date === draft.date && b.id !== editingId && isOverlapping(draft, b))
+    .sort((a, b) => toMinutes(a.start) - toMinutes(b.start))[0];
+}
+
 /** R10: trims the title; an empty result means "no title". */
 export function normalizeTitle(t?: string): string | undefined {
   const trimmed = t?.trim();
@@ -136,6 +154,17 @@ export function validateBooking(draft: BookingDraft, ctx: ValidationContext): Va
   const title = normalizeTitle(draft.title);
   if (title !== undefined && title.length > TITLE_MAX_LENGTH) {
     issues.push({ code: 'TITLE_TOO_LONG', field: 'title' });
+  }
+
+  // R6: overlap (R9: the edited booking is excluded); only for well-formed, ordered times
+  const isAligned = (m: number) => m % SLOT_STEP_MIN === 0;
+  const timesOk =
+    start !== undefined && end !== undefined && start < end && isAligned(start) && isAligned(end);
+  if (dateOk && timesOk) {
+    const conflict = findConflict(draft, ctx.existing, ctx.editingId);
+    if (conflict) {
+      issues.push({ code: 'OVERLAP', field: 'start', conflictWith: conflict });
+    }
   }
 
   return issues;

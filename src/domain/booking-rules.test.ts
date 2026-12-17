@@ -1,6 +1,7 @@
 import {
   getBookingTimeState,
   isBookingLocked,
+  isOverlapping,
   normalizeTitle,
   validateBooking,
   type BookingDraft,
@@ -215,5 +216,121 @@ describe('validateBooking', () => {
       { code: 'TOO_LONG', field: 'end' },
       { code: 'TITLE_TOO_LONG', field: 'title' },
     ]);
+  });
+});
+
+describe('isOverlapping', () => {
+  const base = { start: '10:00', end: '11:00' };
+
+  it.each([
+    ['inside', { start: '10:00', end: '10:30' }],
+    ['covering', { start: '09:30', end: '11:30' }],
+    ['partial left', { start: '09:30', end: '10:30' }],
+    ['partial right', { start: '10:30', end: '11:30' }],
+    ['identical', { start: '10:00', end: '11:00' }],
+  ])('%s → true', (_label, other) => {
+    expect(isOverlapping(base, other)).toBe(true);
+    expect(isOverlapping(other, base)).toBe(true);
+  });
+
+  it.each([
+    ['touching left', { start: '09:00', end: '10:00' }],
+    ['touching right', { start: '11:00', end: '12:00' }],
+    ['far away', { start: '14:00', end: '15:00' }],
+  ])('%s → false', (_label, other) => {
+    expect(isOverlapping(base, other)).toBe(false);
+    expect(isOverlapping(other, base)).toBe(false);
+  });
+});
+
+describe('validateBooking: R6 overlap and R9 editing', () => {
+  const TOMORROW = '2026-12-18';
+  const existing: Booking = {
+    id: 'e1',
+    date: TOMORROW,
+    start: '10:00',
+    end: '11:00',
+    title: 'Занято',
+  };
+  const ctx = { existing: [existing], now: NOW };
+
+  it.each([
+    ['inside', '10:00', '10:30'],
+    ['covering', '09:30', '11:30'],
+    ['partial left', '09:30', '10:30'],
+    ['partial right', '10:30', '11:30'],
+    ['identical', '10:00', '11:00'],
+  ])('%s → OVERLAP on start with conflictWith', (_label, start, end) => {
+    expect(validateBooking({ date: TOMORROW, start, end }, ctx)).toEqual([
+      { code: 'OVERLAP', field: 'start', conflictWith: existing },
+    ]);
+  });
+
+  it('touching bookings on both sides do not overlap', () => {
+    const neighbours: Booking[] = [
+      { id: 'n1', date: TOMORROW, start: '09:00', end: '10:00' },
+      { id: 'n2', date: TOMORROW, start: '11:00', end: '12:00' },
+    ];
+    expect(
+      validateBooking(
+        { date: TOMORROW, start: '10:00', end: '11:00' },
+        { existing: neighbours, now: NOW },
+      ),
+    ).toEqual([]);
+  });
+
+  it('ignores bookings on another date', () => {
+    expect(
+      validateBooking(
+        { date: TOMORROW, start: '10:00', end: '11:00' },
+        { existing: [{ ...existing, date: '2026-12-19' }], now: NOW },
+      ),
+    ).toEqual([]);
+  });
+
+  it('reports the earliest overlapping booking', () => {
+    const later: Booking = { id: 'e2', date: TOMORROW, start: '11:00', end: '12:00' };
+    const result = validateBooking(
+      { date: TOMORROW, start: '10:30', end: '11:30' },
+      { existing: [later, existing], now: NOW },
+    );
+    expect(result).toEqual([{ code: 'OVERLAP', field: 'start', conflictWith: existing }]);
+  });
+
+  it('R9: an edited booking does not conflict with itself', () => {
+    expect(
+      validateBooking(
+        { date: TOMORROW, start: '10:00', end: '11:00' },
+        { ...ctx, editingId: 'e1' },
+      ),
+    ).toEqual([]);
+  });
+
+  it('R9: an edited booking still conflicts with a neighbour', () => {
+    const neighbour: Booking = { id: 'e2', date: TOMORROW, start: '11:00', end: '12:00' };
+    expect(
+      validateBooking(
+        { date: TOMORROW, start: '10:30', end: '11:30' },
+        { existing: [existing, neighbour], now: NOW, editingId: 'e1' },
+      ),
+    ).toEqual([{ code: 'OVERLAP', field: 'start', conflictWith: neighbour }]);
+  });
+
+  it('skips the overlap check when times are invalid', () => {
+    expect(
+      validateBooking({ date: TOMORROW, start: '10:15', end: '10:45' }, ctx).map((i) => i.code),
+    ).toEqual(['NOT_ALIGNED', 'NOT_ALIGNED']);
+    expect(
+      validateBooking({ date: TOMORROW, start: '11:00', end: '10:00' }, ctx).map((i) => i.code),
+    ).toEqual(['START_NOT_BEFORE_END']);
+  });
+
+  it('reports overlap together with other violations', () => {
+    expect(
+      validateBooking(
+        { date: TOMORROW, start: '10:00', end: '11:00', title: 'a'.repeat(101) },
+        ctx,
+      ).map((i) => i.code),
+    ).toEqual(['TITLE_TOO_LONG', 'OVERLAP']);
   });
 });

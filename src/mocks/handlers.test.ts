@@ -127,3 +127,44 @@ describe('POST /api/bookings', () => {
     expect(await response.json()).toMatchObject({ code: 'VALIDATION_ERROR' });
   });
 });
+
+describe('POST /api/bookings: overlaps', () => {
+  const tomorrow = () => addDays(formatLocalDate(new Date()), 1);
+  const post = (body: unknown) =>
+    fetch(url(''), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  it('responds 409 CONFLICT over a seed booking', async () => {
+    const response = await post({ date: tomorrow(), start: '10:00', end: '11:00' });
+    expect(response.status).toBe(409);
+    const body = (await response.json()) as ApiErrorBody;
+    expect(body.code).toBe('CONFLICT');
+    expect(body.reason).toBe('OVERLAP');
+    expect(body.conflictWith?.id).toBe('seed-7');
+  });
+
+  it('responds 409 for a partial overlap', async () => {
+    const response = await post({ date: tomorrow(), start: '11:30', end: '12:30' });
+    expect(response.status).toBe(409);
+    expect(((await response.json()) as ApiErrorBody).conflictWith?.id).toBe('seed-8');
+  });
+
+  it('allows a booking touching the boundary', async () => {
+    const response = await post({ date: tomorrow(), start: '12:00', end: '13:00' });
+    expect(response.status).toBe(201);
+  });
+
+  it('reports other violations before an overlap', async () => {
+    const response = await post({
+      date: tomorrow(),
+      start: '10:00',
+      end: '11:00',
+      title: 'a'.repeat(101),
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ reason: 'TITLE_TOO_LONG' });
+  });
+});
