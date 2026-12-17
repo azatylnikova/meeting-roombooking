@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { DevPanel } from '../dev-panel/DevPanel';
 import { formatLocalDate } from '../domain/time';
 import type { BookingFormHandle } from '../features/bookings/components/BookingForm/BookingForm';
 import { BookingPanel } from '../features/bookings/components/BookingPanel/BookingPanel';
@@ -60,6 +61,7 @@ export function App() {
           onSaved={setHighlightedId}
         />
       </aside>
+      <DevPanel />
     </div>
   );
 }

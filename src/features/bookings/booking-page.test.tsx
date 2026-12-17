@@ -118,10 +118,13 @@ describe('schedule states', () => {
     void queryClient.invalidateQueries();
 
     const schedule = screen.getByRole('region', { name: 'Расписание на 17 декабря' });
-    expect(await within(schedule).findByRole('status')).toHaveTextContent('Обновление…');
+    // Live regions are always rendered: wait for the text, not for the element.
+    await waitFor(() =>
+      expect(within(schedule).getByRole('status')).toHaveTextContent('Обновление…'),
+    );
     // Data stays visible while refreshing.
     expect(screen.getByRole('button', { name: /Стендап команды/ })).toBeInTheDocument();
-    await waitFor(() => expect(within(schedule).getByRole('status')).toHaveTextContent(''));
+    await waitFor(() => expect(within(schedule).getByRole('status')).toBeEmptyDOMElement());
   });
 });
 
@@ -195,7 +198,10 @@ describe('creating a booking', () => {
 
     await user.click(within(panel).getByRole('button', { name: 'Забронировать' }));
 
-    expect(await within(panel).findByRole('status')).toHaveTextContent('Бронь 13:00–14:00 создана');
+    // Live regions are always rendered: wait for the text, not for the element.
+    await waitFor(() =>
+      expect(within(panel).getByRole('status')).toHaveTextContent('Бронь 13:00–14:00 создана'),
+    );
     expect(
       await screen.findByRole('button', { name: 'Бронь 13:00–14:00, Ревью. Редактировать' }),
     ).toBeInTheDocument();

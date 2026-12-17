@@ -79,6 +79,16 @@ export const ru = {
         : 'Время занято другой бронью',
     TITLE_TOO_LONG: 'Название — не длиннее 100 символов',
   } satisfies Record<ValidationIssueCode, string | ((conflictWith?: Booking) => string)>,
+  devPanel: {
+    title: 'Demo controls',
+    delay: 'Задержка ответа',
+    delayOption: (ms: number) => `${ms} мс`,
+    fail500: 'Следующий запрос → 500',
+    failNetwork: 'Следующий запрос → сетевая ошибка',
+    conflictNext: 'Конфликт на следующем сохранении',
+    resetData: 'Сбросить данные',
+    activeFlags: (count: number) => `Активных флагов: ${count}`,
+  },
   errors: {
     VALIDATION_ERROR: 'Проверьте введённые данные.',
     CONFLICT: 'Это время уже занято. Выберите другое время.',

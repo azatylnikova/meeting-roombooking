@@ -1,7 +1,9 @@
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import type { ApiErrorBody } from '../api/types';
 import { normalizeTitle, validateBooking, type BookingDraft } from '../domain/booking-rules';
-import { isValidDate } from '../domain/time';
+import { fromMinutes, isValidDate, toMinutes } from '../domain/time';
+import type { Booking } from '../domain/types';
+import { devControls, type DevControls } from './dev-controls';
 import { issueToResponse, pickPrimaryIssue } from './issue-to-response';
 import { bookingStore, type BookingStore } from './store';
 
@@ -42,9 +44,33 @@ async function readJson(request: Request): Promise<{ ok: true; value: unknown } 
   }
 }
 
-export function createHandlers(store: BookingStore) {
+const CONFLICT_TITLE = 'Занято другим пользователем';
+
+export function createHandlers(store: BookingStore, controls: DevControls) {
+  /** Common prelude: artificial latency, then the one-shot failure switches. */
+  async function simulateNetwork(): Promise<Response | undefined> {
+    await delay(controls.getSnapshot().delayMs);
+    if (controls.consumeFailNetwork()) return HttpResponse.error();
+    if (controls.consumeFail500()) return internalError();
+    return undefined;
+  }
+
+  /** Pretends another user just took the slot: stores their booking and answers 409. */
+  function simulateConflict(draft: Pick<Booking, 'date' | 'start'>) {
+    const conflictWith = store.insert({
+      date: draft.date,
+      start: draft.start,
+      end: fromMinutes(toMinutes(draft.start) + 30),
+      title: CONFLICT_TITLE,
+    });
+    const { status, body } = issueToResponse({ code: 'OVERLAP', field: 'start', conflictWith });
+    return errorResponse(status, body);
+  }
+
   return [
-    http.get(BOOKINGS_PATH, ({ request }) => {
+    http.get(BOOKINGS_PATH, async ({ request }) => {
+      const simulated = await simulateNetwork();
+      if (simulated) return simulated;
       try {
         const date = new URL(request.url).searchParams.get('date');
         if (date === null || !isValidDate(date)) {
@@ -62,6 +88,8 @@ export function createHandlers(store: BookingStore) {
     }),
 
     http.post(BOOKINGS_PATH, async ({ request }) => {
+      const simulated = await simulateNetwork();
+      if (simulated) return simulated;
       try {
         const json = await readJson(request);
         const draft = json.ok ? parseDraft(json.value) : null;
@@ -78,6 +106,9 @@ export function createHandlers(store: BookingStore) {
           const { status, body } = issueToResponse(primary);
           return errorResponse(status, body);
         }
+        if (controls.consumeConflict()) {
+          return simulateConflict(draft);
+        }
 
         const created = store.insert({ ...draft, title: normalizeTitle(draft.title) });
         return HttpResponse.json(created, { status: 201 });
@@ -88,4 +119,4 @@ export function createHandlers(store: BookingStore) {
   ];
 }
 
-export const handlers = createHandlers(bookingStore);
+export const handlers = createHandlers(bookingStore, devControls);

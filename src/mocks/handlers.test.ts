@@ -1,5 +1,6 @@
 import { addDays, formatLocalDate } from '../domain/time';
 import type { ApiErrorBody } from '../api/types';
+import { devControls } from './dev-controls';
 import type { Booking } from '../domain/types';
 
 const url = (query: string) => `${window.location.origin}/api/bookings${query}`;
@@ -166,5 +167,64 @@ describe('POST /api/bookings: overlaps', () => {
     });
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ reason: 'TITLE_TOO_LONG' });
+  });
+});
+
+describe('dev controls in handlers', () => {
+  const today = () => formatLocalDate(new Date());
+  const tomorrow = () => addDays(today(), 1);
+  const post = (body: unknown) =>
+    fetch(url(''), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  it('failNext500 fails exactly one request', async () => {
+    devControls.setFailNext500(true);
+    const first = await fetch(url(`?date=${today()}`));
+    expect(first.status).toBe(500);
+    expect(await first.json()).toMatchObject({ code: 'INTERNAL' });
+
+    const second = await fetch(url(`?date=${today()}`));
+    expect(second.status).toBe(200);
+  });
+
+  it('failNextNetwork makes fetch reject once', async () => {
+    devControls.setFailNextNetwork(true);
+    await expect(fetch(url(`?date=${today()}`))).rejects.toThrow(TypeError);
+    expect((await fetch(url(`?date=${today()}`))).status).toBe(200);
+  });
+
+  it('conflictNext + valid POST → 409 and a foreign booking is stored', async () => {
+    devControls.setConflictNext(true);
+
+    const response = await post({ date: tomorrow(), start: '13:00', end: '14:00', title: 'Моя' });
+
+    expect(response.status).toBe(409);
+    const body = (await response.json()) as ApiErrorBody;
+    expect(body).toMatchObject({
+      code: 'CONFLICT',
+      conflictWith: {
+        date: tomorrow(),
+        start: '13:00',
+        end: '13:30',
+        title: 'Занято другим пользователем',
+      },
+    });
+    const list = (await (await fetch(url(`?date=${tomorrow()}`))).json()) as Booking[];
+    expect(list).toContainEqual(body.conflictWith);
+    expect(list.some((b) => b.title === 'Моя')).toBe(false);
+  });
+
+  it('conflictNext + invalid POST → regular 400 and the flag is kept', async () => {
+    devControls.setConflictNext(true);
+
+    const invalid = await post({ date: tomorrow(), start: '10:15', end: '11:00' });
+    expect(invalid.status).toBe(400);
+    expect(devControls.getSnapshot().conflictNext).toBe(true);
+
+    const valid = await post({ date: tomorrow(), start: '13:00', end: '14:00' });
+    expect(valid.status).toBe(409);
   });
 });
