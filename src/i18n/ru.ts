@@ -73,6 +73,11 @@ export const ru = {
     deleted: 'Бронь удалена',
     alreadyDeleted: 'Бронь уже была удалена',
   },
+  unsaved: {
+    message: 'Есть несохранённые изменения.',
+    go: 'Перейти',
+    stay: 'Остаться',
+  },
   deleteConfirm: {
     delete: 'Удалить',
     question: (start: string, end: string) => `Удалить бронь ${start}–${end}?`,

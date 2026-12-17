@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import userEvent from '@testing-library/user-event';
 import { devControls } from '../../mocks/dev-controls';
@@ -617,5 +617,132 @@ describe('deleting a booking (SPEC §13.2 #6)', () => {
       'Сервер временно недоступен. Попробуйте ещё раз.',
     );
     expect(screen.getByRole('complementary', { name: 'Редактирование брони' })).toBe(panel);
+  });
+});
+
+describe('changing the date with a filled form', () => {
+  async function fillToday(user: ReturnType<typeof userEvent.setup>) {
+    renderApp({ now: NOW });
+    const panel = screen.getByRole('complementary', { name: 'Новая бронь' });
+    await screen.findByRole('button', { name: /Стендап команды/ });
+    await user.click(
+      screen.getByRole('button', { name: 'Свободно 13:00–13:30. Выбрать как начало' }),
+    );
+    await user.selectOptions(within(panel).getByLabelText('Окончание'), '14:00');
+    await user.type(within(panel).getByLabelText('Название'), 'Черновик');
+    return panel;
+  }
+
+  it('keeps title, start and end when the time is free on the new date', async () => {
+    const user = userEvent.setup();
+    const panel = await fillToday(user);
+
+    await user.click(screen.getByRole('button', { name: 'Следующий день' }));
+    await screen.findByRole('button', { name: /Синк по дизайну/ });
+
+    expect(within(panel).getByLabelText('Название')).toHaveValue('Черновик');
+    expect(within(panel).getByLabelText('Начало')).toHaveValue('13:00');
+    expect(within(panel).getByLabelText('Окончание')).toHaveValue('14:00');
+  });
+
+  it('clears start and end when the time is taken on the new date', async () => {
+    const user = userEvent.setup();
+    const panel = await fillToday(user);
+    bookingStore.insert({ date: '2026-12-18', start: '13:30', end: '14:30', title: 'Занято' });
+
+    await user.click(screen.getByRole('button', { name: 'Следующий день' }));
+    await screen.findByRole('button', { name: /Синк по дизайну/ });
+
+    await waitFor(() => expect(within(panel).getByLabelText('Начало')).toHaveValue(''));
+    expect(within(panel).getByLabelText('Окончание')).toHaveValue('');
+    expect(within(panel).getByLabelText('Название')).toHaveValue('Черновик');
+  });
+
+  it('keeps the title and disables the fields on a past date', async () => {
+    const user = userEvent.setup();
+    const panel = await fillToday(user);
+
+    await user.click(screen.getByRole('button', { name: 'Предыдущий день' }));
+    await screen.findByRole('button', { name: /Планёрка/ });
+
+    expect(within(panel).getByLabelText('Название')).toHaveValue('Черновик');
+    expect(within(panel).getByLabelText('Название')).toBeDisabled();
+    expect(within(panel).getByLabelText('Начало')).toBeDisabled();
+    expect(within(panel).getByText('Нельзя бронировать на прошедшую дату')).toBeInTheDocument();
+  });
+
+  async function openInterview(user: ReturnType<typeof userEvent.setup>) {
+    renderApp({ now: NOW, url: '/?date=2026-12-18' });
+    await user.click(
+      await screen.findByRole('button', { name: 'Бронь 11:00–12:00, Интервью. Редактировать' }),
+    );
+    return screen.getByRole('complementary', { name: 'Редактирование брони' });
+  }
+
+  it('switches an unchanged edit to create on date change', async () => {
+    const user = userEvent.setup();
+    const panel = await openInterview(user);
+
+    await user.click(screen.getByRole('button', { name: 'Следующий день' }));
+
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Расписание на 19 декабря' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('complementary', { name: 'Новая бронь' })).toBe(panel);
+    expect(within(panel).getByLabelText('Название')).toHaveValue('');
+  });
+
+  it('asks before leaving an edit with unsaved changes; "Остаться" keeps everything', async () => {
+    const user = userEvent.setup();
+    const panel = await openInterview(user);
+    await user.type(within(panel).getByLabelText('Название'), ' 2');
+
+    await user.click(screen.getByRole('button', { name: 'Следующий день' }));
+
+    const banner = within(panel).getByRole('alert');
+    expect(banner).toHaveTextContent('Есть несохранённые изменения.');
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Расписание на 18 декабря' }),
+    ).toBeInTheDocument();
+
+    await user.click(within(banner).getByRole('button', { name: 'Остаться' }));
+
+    expect(within(panel).queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Дата')).toHaveValue('2026-12-18');
+    expect(window.location.search).toBe('?date=2026-12-18');
+    expect(screen.getByRole('complementary', { name: 'Редактирование брони' })).toBe(panel);
+    expect(within(panel).getByLabelText('Название')).toHaveValue('Интервью 2');
+  });
+
+  it('"Перейти" applies the date and opens an empty create form', async () => {
+    const user = userEvent.setup();
+    const panel = await openInterview(user);
+    await user.type(within(panel).getByLabelText('Название'), ' 2');
+    await user.click(screen.getByRole('button', { name: 'Следующий день' }));
+
+    await user.click(within(panel).getByRole('button', { name: 'Перейти' }));
+
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Расписание на 19 декабря' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('complementary', { name: 'Новая бронь' })).toBe(panel);
+    expect(within(panel).getByLabelText('Название')).toHaveValue('');
+    expect(within(panel).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('browser back/forward applies the date without asking (documented limitation)', async () => {
+    const user = userEvent.setup();
+    const panel = await openInterview(user);
+    await user.type(within(panel).getByLabelText('Название'), ' 2');
+
+    act(() => {
+      window.history.pushState({}, '', '/?date=2026-12-20');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Расписание на 20 декабря' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('complementary', { name: 'Новая бронь' })).toBe(panel);
   });
 });

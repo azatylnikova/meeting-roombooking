@@ -8,6 +8,7 @@ import {
   type Ref,
 } from 'react';
 import { SLOT_STEP_MIN, TITLE_MAX_LENGTH } from '../../../../domain/constants';
+import { validateBooking } from '../../../../domain/booking-rules';
 import { getEndOptions, getStartOptions } from '../../../../domain/slots';
 import { compareDates, formatLocalDate, fromMinutes, toMinutes } from '../../../../domain/time';
 import type { Booking } from '../../../../domain/types';
@@ -41,6 +42,8 @@ type BookingFormProps = {
   submitLabel?: string;
   /** Extra buttons rendered next to submit (e.g. cancel). */
   actions?: ReactNode;
+  /** Reports whether the values differ from the defaults. */
+  onDirtyChange?: (isDirty: boolean) => void;
 };
 
 const NO_BOOKINGS: Booking[] = [];
@@ -68,6 +71,7 @@ export function BookingForm({
   defaultValues,
   submitLabel = ru.form.submitCreate,
   actions,
+  onDirtyChange,
 }: BookingFormProps) {
   const ids = {
     start: useId(),
@@ -81,11 +85,33 @@ export function BookingForm({
   const existing = bookings ?? NO_BOOKINGS;
   const isPastDate = compareDates(date, formatLocalDate(now)) < 0;
 
-  const { watch, setValue, formState, handleSubmit, reset } = useBookingForm(
+  const { watch, setValue, getValues, formState, handleSubmit, reset } = useBookingForm(
     { date, existing, now, editingId },
     defaultValues,
   );
-  const { errors, touchedFields, isSubmitted, isValid } = formState;
+  const { errors, touchedFields, isSubmitted, isValid, isDirty } = formState;
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+
+  // SPEC §9.5: when the date changes, the title is kept; start and end are kept only if
+  // they are still bookable on the new date. Checked once the new date's bookings arrive.
+  const checkedDateRef = useRef(date);
+  useEffect(() => {
+    if (bookings === undefined || checkedDateRef.current === date) return;
+    checkedDateRef.current = date;
+    const values = getValues();
+    if (values.start === '' && values.end === '') return;
+    const timeIssues = validateBooking(
+      { date, ...values },
+      { existing: bookings, now, editingId },
+    ).filter((issue) => issue.field !== 'title');
+    if (timeIssues.length > 0) {
+      // reset (not setValue) so the cleared fields are untouched and show no errors.
+      reset({ ...values, start: '', end: '' }, { keepDefaultValues: true });
+    }
+  }, [date, bookings, now, editingId, getValues, reset]);
   const { start, end, title } = watch();
 
   const endSelectRef = useRef<HTMLSelectElement>(null);

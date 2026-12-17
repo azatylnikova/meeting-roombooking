@@ -26,6 +26,28 @@ export function App() {
   const formRef = useRef<BookingFormHandle>(null);
 
   const [panelMode, setPanelMode] = useState<PanelMode>({ mode: 'create' });
+  const [isEditDirty, setIsEditDirty] = useState(false);
+  const [pendingDate, setPendingDate] = useState<string | null>(null);
+
+  // Whenever the date actually changes (navigator, confirmed prompt or browser
+  // back/forward), an open booking is closed: it belongs to the previous date.
+  // popstate is applied without asking even with unsaved edits — a documented limitation.
+  const [shownDate, setShownDate] = useState(date);
+  if (date !== shownDate) {
+    setShownDate(date);
+    setPendingDate(null);
+    if (panelMode.mode !== 'create') setPanelMode({ mode: 'create' });
+  }
+
+  /** Date changes from the UI go through here so unsaved edits are not lost silently. */
+  const requestDateChange = (next: string) => {
+    if (next === date) return;
+    if (panelMode.mode === 'edit' && isEditDirty) {
+      setPendingDate(next);
+      return;
+    }
+    setDate(next);
+  };
   // A slot picked while the panel shows no form; applied once the create form mounts.
   const pendingStartRef = useRef<string | null>(null);
   useEffect(() => {
@@ -63,7 +85,7 @@ export function App() {
     <div className={styles.layout}>
       <header className={styles.header}>
         <h1 className={styles.title}>{ru.common.appTitle}</h1>
-        <DateNavigator date={date} today={today} onChange={setDate} />
+        <DateNavigator date={date} today={today} onChange={requestDateChange} />
       </header>
       <main className={styles.main}>
         <ScheduleSection
@@ -93,6 +115,12 @@ export function App() {
           isSchedulePending={bookingsQuery.isPending}
           onSaved={setHighlightedId}
           onConflict={setConflictId}
+          onDirtyChange={setIsEditDirty}
+          unsavedPrompt={
+            pendingDate === null
+              ? null
+              : { onGo: () => setDate(pendingDate), onStay: () => setPendingDate(null) }
+          }
         />
       </aside>
       <DevPanel />

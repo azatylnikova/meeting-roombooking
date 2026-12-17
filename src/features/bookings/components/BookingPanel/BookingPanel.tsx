@@ -7,6 +7,7 @@ import { useCreateBooking, useDeleteBooking, useUpdateBooking } from '../../quer
 import { classifySaveError, useSaveFeedback } from '../../use-save-feedback';
 import { BookingForm, type BookingFormHandle } from '../BookingForm/BookingForm';
 import { DeleteConfirm } from '../DeleteConfirm/DeleteConfirm';
+import { UnsavedChangesBanner } from '../UnsavedChangesBanner/UnsavedChangesBanner';
 import styles from './BookingPanel.module.css';
 
 export type PanelMode =
@@ -27,6 +28,10 @@ type BookingPanelProps = {
   onSaved?: (id: string) => void;
   /** Called with the clashing booking's id after a 409, and with null once resolved. */
   onConflict?: (id: string | null) => void;
+  /** Reports unsaved changes of the edit form, to guard date changes. */
+  onDirtyChange?: (isDirty: boolean) => void;
+  /** Set while a date change waits for the user to confirm dropping unsaved edits. */
+  unsavedPrompt?: { onGo: () => void; onStay: () => void } | null;
 };
 
 const TITLES: Record<PanelMode['mode'], string> = {
@@ -51,6 +56,8 @@ export function BookingPanel({
   isSchedulePending,
   onSaved,
   onConflict,
+  onDirtyChange,
+  unsavedPrompt,
 }: BookingPanelProps) {
   const createBooking = useCreateBooking();
   const updateBooking = useUpdateBooking();
@@ -171,6 +178,7 @@ export function BookingPanel({
             onSubmit={handleUpdate(mode.booking)}
             isSubmitting={updateBooking.isPending}
             onValuesChange={feedback.onFieldChange}
+            onDirtyChange={onDirtyChange}
             actions={
               <>
                 <button
@@ -218,6 +226,10 @@ export function BookingPanel({
       <div role="status" aria-live="polite" className={styles.status}>
         {feedback.status}
       </div>
+
+      {unsavedPrompt && (
+        <UnsavedChangesBanner onGo={unsavedPrompt.onGo} onStay={unsavedPrompt.onStay} />
+      )}
 
       {feedback.alert && (
         <div role="alert" className={styles.alert}>
