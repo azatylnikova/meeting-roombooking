@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { formatLocalDate } from '../domain/time';
+import { DateNavigator } from '../features/bookings/components/DateNavigator/DateNavigator';
 import { ru } from '../i18n/ru';
 import { formatDayTitle } from '../shared/format';
 import { useDateParam } from '../shared/hooks/useDateParam';
@@ -8,13 +9,15 @@ import styles from './App.module.css';
 
 export function App() {
   const now = useNow();
+  const today = formatLocalDate(now);
   const getToday = useCallback(() => formatLocalDate(now), [now]);
-  const [date] = useDateParam(getToday);
+  const [date, setDate] = useDateParam(getToday);
 
   return (
     <div className={styles.layout}>
       <header className={styles.header}>
         <h1 className={styles.title}>{ru.common.appTitle}</h1>
+        <DateNavigator date={date} today={today} onChange={setDate} />
       </header>
       <main className={styles.main}>
         <section aria-labelledby="schedule-title">

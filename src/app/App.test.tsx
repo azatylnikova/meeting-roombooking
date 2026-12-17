@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { App } from './App';
 
 describe('App', () => {
@@ -38,5 +39,17 @@ describe('App', () => {
     expect(
       screen.getByRole('heading', { level: 2, name: 'Расписание на 20 декабря' }),
     ).toBeInTheDocument();
+  });
+
+  it('"Next day" changes the schedule title and the URL', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole('button', { name: 'Следующий день' }));
+
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Расписание на 18 декабря' }),
+    ).toBeInTheDocument();
+    expect(window.location.search).toBe('?date=2026-12-18');
   });
 });
