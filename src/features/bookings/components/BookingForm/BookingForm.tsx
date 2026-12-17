@@ -5,7 +5,7 @@ import { compareDates, formatLocalDate, fromMinutes, toMinutes } from '../../../
 import type { Booking } from '../../../../domain/types';
 import { ru } from '../../../../i18n/ru';
 import type { BookingFormValues } from '../../form/booking-resolver';
-import { useBookingForm } from '../../form/use-booking-form';
+import { EMPTY_BOOKING_FORM, useBookingForm } from '../../form/use-booking-form';
 import { withCurrentValue } from './time-options';
 import styles from './BookingForm.module.css';
 
@@ -21,6 +21,11 @@ type BookingFormProps = {
   /** Bookings of the date; undefined while the schedule is not available. */
   bookings: Booking[] | undefined;
   isSchedulePending?: boolean;
+  /** Saves the values; resolves to true on success, after which the form is cleared. */
+  onSubmit?: (values: BookingFormValues) => Promise<boolean>;
+  isSubmitting?: boolean;
+  /** Called on any user change of a field. */
+  onValuesChange?: () => void;
 };
 
 const NO_BOOKINGS: Booking[] = [];
@@ -41,6 +46,9 @@ export function BookingForm({
   now,
   bookings,
   isSchedulePending = false,
+  onSubmit,
+  isSubmitting = false,
+  onValuesChange,
 }: BookingFormProps) {
   const ids = {
     start: useId(),
@@ -54,7 +62,11 @@ export function BookingForm({
   const existing = bookings ?? NO_BOOKINGS;
   const isPastDate = compareDates(date, formatLocalDate(now)) < 0;
 
-  const { watch, setValue, formState } = useBookingForm({ date, existing, now });
+  const { watch, setValue, formState, handleSubmit, reset } = useBookingForm({
+    date,
+    existing,
+    now,
+  });
   const { errors, touchedFields, isSubmitted, isValid } = formState;
   const { start, end, title } = watch();
 
@@ -68,7 +80,13 @@ export function BookingForm({
   const startOptions = withCurrentValue(getStartOptions(date, existing, now), start);
   const endOptions = withCurrentValue(getEndOptions(start, date, existing, now), end);
 
+  const setField = (field: keyof BookingFormValues, value: string) => {
+    setValue(field, value, setOptions);
+    onValuesChange?.();
+  };
+
   const applyStart = (nextStart: string) => {
+    onValuesChange?.();
     setValue('start', nextStart, setOptions);
     setValue(
       'end',
@@ -92,13 +110,27 @@ export function BookingForm({
   const rootError = isSubmitted ? errors.root?.message : undefined;
 
   const isScheduleMissing = bookings === undefined;
-  const canSubmit = isValid && !isScheduleMissing && !isPastDate;
+  const canSubmit = isValid && !isScheduleMissing && !isPastDate && !isSubmitting;
+  // Fields stay visible but read-only while saving. Disabling the selects is safe:
+  // the values live in react-hook-form state, not in the DOM, so nothing is lost.
+  const isLocked = isPastDate || isSubmitting;
+
+  const submit = handleSubmit(async (values) => {
+    if (onSubmit && (await onSubmit(values))) {
+      reset(EMPTY_BOOKING_FORM);
+    }
+  });
 
   const describedBy = (...idList: (string | false)[]) =>
     idList.filter(Boolean).join(' ') || undefined;
 
   return (
-    <form className={styles.form} noValidate onSubmit={(event) => event.preventDefault()}>
+    <form
+      className={styles.form}
+      noValidate
+      aria-busy={isSubmitting || undefined}
+      onSubmit={(event) => void submit(event)}
+    >
       {isPastDate && <p className={styles.note}>{ru.form.pastDate}</p>}
       {!isPastDate && isSchedulePending && <p className={styles.note}>{ru.form.waitForSchedule}</p>}
 
@@ -109,7 +141,7 @@ export function BookingForm({
             id={ids.start}
             className={styles.control}
             value={start}
-            disabled={isPastDate}
+            disabled={isLocked}
             aria-invalid={startError ? true : undefined}
             aria-describedby={describedBy(!!startError && ids.startError)}
             onChange={(event) => applyStart(event.target.value)}
@@ -135,10 +167,10 @@ export function BookingForm({
             ref={endSelectRef}
             className={styles.control}
             value={end}
-            disabled={isPastDate || start === ''}
+            disabled={isLocked || start === ''}
             aria-invalid={endError ? true : undefined}
             aria-describedby={describedBy(!!endError && ids.endError)}
-            onChange={(event) => setValue('end', event.target.value, setOptions)}
+            onChange={(event) => setField('end', event.target.value)}
           >
             <option value="">{ru.form.choose}</option>
             {endOptions.map((option) => (
@@ -164,9 +196,10 @@ export function BookingForm({
           maxLength={TITLE_MAX_LENGTH}
           value={title}
           disabled={isPastDate}
+          readOnly={isSubmitting}
           aria-invalid={titleError ? true : undefined}
           aria-describedby={describedBy(!!titleError && ids.titleError, ids.counter)}
-          onChange={(event) => setValue('title', event.target.value, setOptions)}
+          onChange={(event) => setField('title', event.target.value)}
         />
         <span id={ids.counter} className={styles.counter}>
           {ru.form.counter(title.length, TITLE_MAX_LENGTH)}
@@ -181,7 +214,7 @@ export function BookingForm({
       {rootError && <p className={styles.error}>{rootError}</p>}
 
       <button type="submit" className={styles.submit} disabled={!canSubmit}>
-        {ru.form.submitCreate}
+        {isSubmitting ? ru.form.saving : ru.form.submitCreate}
       </button>
     </form>
   );

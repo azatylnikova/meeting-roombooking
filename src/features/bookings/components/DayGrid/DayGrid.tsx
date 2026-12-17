@@ -11,6 +11,8 @@ type DayGridProps = {
   date: string;
   now: Date;
   bookings: Booking[];
+  /** Booking to flash after a successful save. */
+  highlightedId?: string | null;
   onSlotSelect: (start: string) => void;
   onBookingSelect: (id: string) => void;
 };
@@ -20,7 +22,14 @@ function isCoveredByBooking(slotStart: string, bookings: Booking[]): boolean {
   return bookings.some((b) => toMinutes(b.start) <= slotMin && slotMin < toMinutes(b.end));
 }
 
-export function DayGrid({ date, now, bookings, onSlotSelect, onBookingSelect }: DayGridProps) {
+export function DayGrid({
+  date,
+  now,
+  bookings,
+  highlightedId,
+  onSlotSelect,
+  onBookingSelect,
+}: DayGridProps) {
   const slots = buildDaySlots(date, now);
 
   return (
@@ -55,7 +64,13 @@ export function DayGrid({ date, now, bookings, onSlotSelect, onBookingSelect }: 
       {bookings.map((booking) => {
         const state = getBookingTimeState(booking, now);
         const locked = state !== 'upcoming';
-        const className = locked ? `${styles.booking} ${styles.locked}` : styles.booking;
+        const className = [
+          styles.booking,
+          locked && styles.locked,
+          booking.id === highlightedId && styles.highlight,
+        ]
+          .filter(Boolean)
+          .join(' ');
         return (
           <button
             key={booking.id}

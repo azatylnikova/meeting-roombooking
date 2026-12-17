@@ -129,3 +129,22 @@ describe('DayGrid', () => {
     });
   });
 });
+
+describe('DayGrid highlight', () => {
+  it('marks the highlighted booking', () => {
+    const booking: Booking = { id: 'h', date: '2026-12-18', start: '12:00', end: '13:00' };
+    render(
+      <DayGrid
+        date="2026-12-18"
+        now={NOW}
+        bookings={[booking]}
+        highlightedId="h"
+        onSlotSelect={vi.fn()}
+        onBookingSelect={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('button', { name: /^Бронь 12:00–13:00/ }).className).toMatch(
+      /highlight/,
+    );
+  });
+});

@@ -117,10 +117,11 @@ describe('schedule states', () => {
     );
     void queryClient.invalidateQueries();
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Обновление…');
+    const schedule = screen.getByRole('region', { name: 'Расписание на 17 декабря' });
+    expect(await within(schedule).findByRole('status')).toHaveTextContent('Обновление…');
     // Data stays visible while refreshing.
     expect(screen.getByRole('button', { name: /Стендап команды/ })).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(''));
+    await waitFor(() => expect(within(schedule).getByRole('status')).toHaveTextContent(''));
   });
 });
 
@@ -170,5 +171,123 @@ describe('booking form availability', () => {
     await waitFor(() =>
       expect(within(panel).queryByText('Дождитесь загрузки расписания')).not.toBeInTheDocument(),
     );
+  });
+});
+
+describe('creating a booking', () => {
+  async function fillForm(user: ReturnType<typeof userEvent.setup>) {
+    const panel = screen.getByRole('complementary', { name: 'Новая бронь' });
+    await screen.findByRole('button', { name: /Стендап команды/ });
+    await user.click(
+      screen.getByRole('button', { name: 'Свободно 13:00–13:30. Выбрать как начало' }),
+    );
+    const end = within(panel).getByLabelText('Окончание');
+    expect(end).toHaveFocus();
+    await user.selectOptions(end, '14:00');
+    await user.type(within(panel).getByLabelText('Название'), 'Ревью');
+    return panel;
+  }
+
+  it('creates a booking end to end (SPEC §13.2 #2)', async () => {
+    const user = userEvent.setup();
+    renderApp({ now: NOW });
+    const panel = await fillForm(user);
+
+    await user.click(within(panel).getByRole('button', { name: 'Забронировать' }));
+
+    expect(await within(panel).findByRole('status')).toHaveTextContent('Бронь 13:00–14:00 создана');
+    expect(
+      await screen.findByRole('button', { name: 'Бронь 13:00–14:00, Ревью. Редактировать' }),
+    ).toBeInTheDocument();
+    expect(within(panel).getByLabelText('Начало')).toHaveValue('');
+    expect(within(panel).getByLabelText('Окончание')).toHaveValue('');
+    expect(within(panel).getByLabelText('Название')).toHaveValue('');
+    expect(within(panel).getByRole('heading', { level: 2, name: 'Новая бронь' })).toHaveFocus();
+  });
+
+  it('keeps the values and shows an alert on a server error', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post('/api/bookings', () =>
+        HttpResponse.json({ code: 'INTERNAL', message: 'Boom' }, { status: 500 }),
+      ),
+    );
+    renderApp({ now: NOW });
+    const panel = await fillForm(user);
+
+    await user.click(within(panel).getByRole('button', { name: 'Забронировать' }));
+
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(
+      'Сервер временно недоступен. Попробуйте ещё раз.',
+    );
+    expect(within(panel).getByLabelText('Начало')).toHaveValue('13:00');
+    expect(within(panel).getByLabelText('Окончание')).toHaveValue('14:00');
+    expect(within(panel).getByLabelText('Название')).toHaveValue('Ревью');
+  });
+
+  it('hides the alert when a field changes', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post('/api/bookings', () =>
+        HttpResponse.json({ code: 'INTERNAL', message: 'Boom' }, { status: 500 }),
+      ),
+    );
+    renderApp({ now: NOW });
+    const panel = await fillForm(user);
+    await user.click(within(panel).getByRole('button', { name: 'Забронировать' }));
+    await within(panel).findByRole('alert');
+
+    await user.type(within(panel).getByLabelText('Название'), '!');
+
+    expect(within(panel).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('keeps the values and shows an alert on a network error', async () => {
+    const user = userEvent.setup();
+    server.use(http.post('/api/bookings', () => HttpResponse.error()));
+    renderApp({ now: NOW });
+    const panel = await fillForm(user);
+
+    await user.click(within(panel).getByRole('button', { name: 'Забронировать' }));
+
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(
+      'Нет соединения с сервером. Проверьте подключение и попробуйте снова.',
+    );
+    expect(within(panel).getByLabelText('Начало')).toHaveValue('13:00');
+    expect(within(panel).getByLabelText('Окончание')).toHaveValue('14:00');
+    expect(within(panel).getByLabelText('Название')).toHaveValue('Ревью');
+  });
+
+  it('shows a busy state while saving', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post('/api/bookings', async () => {
+        await delay(100);
+        return HttpResponse.json({ code: 'INTERNAL', message: 'Boom' }, { status: 500 });
+      }),
+    );
+    renderApp({ now: NOW });
+    const panel = await fillForm(user);
+
+    await user.click(within(panel).getByRole('button', { name: 'Забронировать' }));
+
+    const saving = within(panel).getByRole('button', { name: 'Сохранение…' });
+    expect(saving).toBeDisabled();
+    expect(saving.closest('form')).toHaveAttribute('aria-busy', 'true');
+    expect(within(panel).getByLabelText('Начало')).toHaveValue('13:00');
+    await within(panel).findByRole('alert');
+  });
+
+  it('highlights the created booking in the grid', async () => {
+    const user = userEvent.setup();
+    renderApp({ now: NOW });
+    const panel = await fillForm(user);
+
+    await user.click(within(panel).getByRole('button', { name: 'Забронировать' }));
+
+    const created = await screen.findByRole('button', {
+      name: 'Бронь 13:00–14:00, Ревью. Редактировать',
+    });
+    expect(created.className).toMatch(/highlight/);
   });
 });

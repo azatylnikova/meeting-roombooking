@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatLocalDate } from '../domain/time';
 import type { BookingFormHandle } from '../features/bookings/components/BookingForm/BookingForm';
 import { BookingPanel } from '../features/bookings/components/BookingPanel/BookingPanel';
@@ -10,6 +10,8 @@ import { useDateParam } from '../shared/hooks/useDateParam';
 import { useNow } from '../shared/hooks/useNow';
 import styles from './App.module.css';
 
+const HIGHLIGHT_MS = 2000;
+
 export function App() {
   const now = useNow();
   const today = formatLocalDate(now);
@@ -19,6 +21,13 @@ export function App() {
   const formRef = useRef<BookingFormHandle>(null);
   // Selected booking id; opened in the panel in step 20.
   const [, setSelectedBookingId] = useState<string | null>(null);
+
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  useEffect(() => {
+    if (highlightedId === null) return;
+    const timeoutId = setTimeout(() => setHighlightedId(null), HIGHLIGHT_MS);
+    return () => clearTimeout(timeoutId);
+  }, [highlightedId]);
 
   return (
     <div className={styles.layout}>
@@ -32,6 +41,7 @@ export function App() {
           today={today}
           now={now}
           bookings={bookingsQuery.data}
+          highlightedId={highlightedId}
           isPending={bookingsQuery.isPending}
           isFetching={bookingsQuery.isFetching}
           error={bookingsQuery.error}
@@ -47,6 +57,7 @@ export function App() {
           now={now}
           bookings={bookingsQuery.data}
           isSchedulePending={bookingsQuery.isPending}
+          onSaved={setHighlightedId}
         />
       </aside>
     </div>

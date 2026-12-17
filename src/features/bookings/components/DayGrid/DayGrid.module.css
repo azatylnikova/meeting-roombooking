@@ -82,3 +82,15 @@
   background: var(--color-past);
   border-color: var(--color-past-text);
 }
+
+.highlight {
+  outline: 3px solid var(--color-success);
+  outline-offset: 2px;
+  animation: flash 2s ease-out;
+}
+
+@keyframes flash {
+  from {
+    background: var(--color-success-bg);
+  }
+}

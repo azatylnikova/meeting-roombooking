@@ -55,8 +55,12 @@ export const ru = {
     unavailable: '(недоступно)',
     counter: (length: number, max: number) => `${length}/${max}`,
     submitCreate: 'Забронировать',
+    saving: 'Сохранение…',
     pastDate: 'Нельзя бронировать на прошедшую дату',
     waitForSchedule: 'Дождитесь загрузки расписания',
+  },
+  status: {
+    created: (start: string, end: string) => `Бронь ${start}–${end} создана`,
   },
   validation: {
     INVALID_DATE: 'Некорректная дата',
