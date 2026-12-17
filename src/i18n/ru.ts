@@ -31,6 +31,7 @@ export const ru = {
     past: 'Прошло',
     ongoing: 'Идёт',
     untitled: UNTITLED,
+    conflict: 'Конфликт',
     loading: 'Загрузка расписания…',
     refreshing: 'Обновление…',
     empty: 'На эту дату бронирований нет',
@@ -97,7 +98,9 @@ export const ru = {
     INTERNAL: SERVER_UNAVAILABLE,
     UNKNOWN: SERVER_UNAVAILABLE,
     NETWORK_ERROR: 'Нет соединения с сервером. Проверьте подключение и попробуйте снова.',
-  } satisfies Record<ApiErrorKind, string>,
+    conflict: (b: Booking) =>
+      `Это время только что заняли: ${b.start}–${b.end}${b.title ? ` «${b.title}»` : ''}. Выберите другое время.`,
+  } satisfies Record<ApiErrorKind, string> & { conflict: (b: Booking) => string },
 } as const;
 
 export type Messages = typeof ru;

@@ -13,6 +13,8 @@ type DayGridProps = {
   bookings: Booking[];
   /** Booking to flash after a successful save. */
   highlightedId?: string | null;
+  /** Booking that caused the last 409. */
+  conflictId?: string | null;
   onSlotSelect: (start: string) => void;
   onBookingSelect: (id: string) => void;
 };
@@ -27,6 +29,7 @@ export function DayGrid({
   now,
   bookings,
   highlightedId,
+  conflictId,
   onSlotSelect,
   onBookingSelect,
 }: DayGridProps) {
@@ -64,10 +67,13 @@ export function DayGrid({
       {bookings.map((booking) => {
         const state = getBookingTimeState(booking, now);
         const locked = state !== 'upcoming';
+        const isConflict = booking.id === conflictId;
+        const label = ru.grid.bookingLabel(booking.start, booking.end, booking.title, state);
         const className = [
           styles.booking,
           locked && styles.locked,
           booking.id === highlightedId && styles.highlight,
+          isConflict && styles.conflict,
         ]
           .filter(Boolean)
           .join(' ');
@@ -78,13 +84,14 @@ export function DayGrid({
             className={className}
             style={{ gridRow: getGridRow(booking.start, booking.end) }}
             title={booking.title}
-            aria-label={ru.grid.bookingLabel(booking.start, booking.end, booking.title, state)}
+            aria-label={isConflict ? `${label}. ${ru.grid.conflict}` : label}
             onClick={() => onBookingSelect(booking.id)}
           >
             <span className={styles.bookingTime}>
               {ru.grid.timeRange(booking.start, booking.end)}
             </span>
             <span className={styles.bookingTitle}>{booking.title ?? ru.grid.untitled}</span>
+            {isConflict && <span className={styles.conflictMark}>{ru.grid.conflict}</span>}
             {locked && (
               <span className={styles.bookingState}>
                 {state === 'ongoing' ? ru.grid.ongoing : ru.grid.past}

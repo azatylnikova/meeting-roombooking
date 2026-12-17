@@ -1,7 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import userEvent from '@testing-library/user-event';
+import { devControls } from '../../mocks/dev-controls';
 import { server } from '../../mocks/node';
+import { bookingStore } from '../../mocks/store';
 import { renderApp } from '../../test/utils';
 
 const NOW = new Date(2026, 11, 17, 10, 10);
@@ -295,5 +297,94 @@ describe('creating a booking', () => {
       name: 'Бронь 13:00–14:00, Ревью. Редактировать',
     });
     expect(created.className).toMatch(/highlight/);
+  });
+});
+
+describe('409 conflict (SPEC §13.2 #3)', () => {
+  async function submitBooking(user: ReturnType<typeof userEvent.setup>) {
+    const panel = screen.getByRole('complementary', { name: 'Новая бронь' });
+    await screen.findByRole('button', { name: /Стендап команды/ });
+    await user.click(
+      screen.getByRole('button', { name: 'Свободно 13:00–13:30. Выбрать как начало' }),
+    );
+    await user.selectOptions(within(panel).getByLabelText('Окончание'), '14:00');
+    await user.type(within(panel).getByLabelText('Название'), 'Важная встреча');
+    await user.click(within(panel).getByRole('button', { name: 'Забронировать' }));
+    return panel;
+  }
+
+  async function expectConflictState(panel: HTMLElement) {
+    const alert = await within(panel).findByRole('alert');
+    expect(alert).toHaveTextContent('только что заняли');
+    expect(alert).toHaveTextContent('13:00–13:30');
+
+    // The user's input is untouched.
+    expect(within(panel).getByLabelText('Начало')).toHaveValue('13:00');
+    expect(within(panel).getByLabelText('Окончание')).toHaveValue('14:00');
+    expect(within(panel).getByLabelText('Название')).toHaveValue('Важная встреча');
+
+    // The other booking appears in the grid, marked as the conflict.
+    const clash = await screen.findByRole('button', { name: /^Бронь 13:00–13:30, / });
+    expect(within(clash).getByText('Конфликт')).toBeInTheDocument();
+    expect(clash.className).toMatch(/conflict/);
+
+    // Client validation now reports the overlap and blocks submitting.
+    await waitFor(() =>
+      expect(within(panel).getByRole('button', { name: 'Забронировать' })).toBeDisabled(),
+    );
+    const start = within(panel).getByLabelText('Начало');
+    expect(start).toHaveAttribute('aria-invalid', 'true');
+    const errorId = start.getAttribute('aria-describedby') ?? '';
+    expect(document.getElementById(errorId)).toHaveTextContent('13:00–13:30');
+    return clash;
+  }
+
+  it('keeps the input, shows the clash and recovers after changing start', async () => {
+    const user = userEvent.setup();
+    devControls.setConflictNext(true);
+    renderApp({ now: NOW });
+
+    const panel = await submitBooking(user);
+    const clash = await expectConflictState(panel);
+    expect(clash).toHaveAccessibleName(/Занято другим пользователем/);
+    expect(within(panel).getByLabelText('Начало')).toHaveDisplayValue('13:00 (недоступно)');
+
+    await user.selectOptions(within(panel).getByLabelText('Начало'), '14:00');
+
+    expect(within(panel).queryByRole('alert')).not.toBeInTheDocument();
+    expect(within(clash).queryByText('Конфликт')).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(panel).getByRole('button', { name: 'Забронировать' })).toBeEnabled(),
+    );
+  });
+
+  it('keeps the alert when only the title changes', async () => {
+    const user = userEvent.setup();
+    devControls.setConflictNext(true);
+    renderApp({ now: NOW });
+    const panel = await submitBooking(user);
+    await within(panel).findByRole('alert');
+
+    await user.type(within(panel).getByLabelText('Название'), '!');
+
+    expect(within(panel).getByRole('alert')).toHaveTextContent('только что заняли');
+  });
+
+  it('handles a booking made in another tab the same way', async () => {
+    const user = userEvent.setup();
+    renderApp({ now: NOW });
+    await screen.findByRole('button', { name: /Стендап команды/ });
+
+    // Another tab writes straight into the shared localStorage.
+    bookingStore.insert({
+      date: '2026-12-17',
+      start: '13:00',
+      end: '13:30',
+      title: 'Из другой вкладки',
+    });
+
+    const panel = await submitBooking(user);
+    const clash = await expectConflictState(panel);
+    expect(clash).toHaveAccessibleName(/Из другой вкладки/);
   });
 });

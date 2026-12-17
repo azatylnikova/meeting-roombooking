@@ -33,3 +33,37 @@ describe('getErrorMessage', () => {
     expect(getErrorMessage(error)).toBe(ru.errors.UNKNOWN);
   });
 });
+
+describe('getErrorMessage for conflicts', () => {
+  it('names the clashing booking when the server sends it', () => {
+    const error = new ApiError(409, 'CONFLICT', {
+      code: 'CONFLICT',
+      message: 'Overlap',
+      conflictWith: {
+        id: 'x',
+        date: '2026-12-17',
+        start: '10:00',
+        end: '10:30',
+        title: 'Занято другим пользователем',
+      },
+    });
+    expect(getErrorMessage(error)).toBe(
+      'Это время только что заняли: 10:00–10:30 «Занято другим пользователем». Выберите другое время.',
+    );
+  });
+
+  it('omits the title of an untitled clashing booking', () => {
+    const error = new ApiError(409, 'CONFLICT', {
+      code: 'CONFLICT',
+      message: 'Overlap',
+      conflictWith: { id: 'x', date: '2026-12-17', start: '10:00', end: '10:30' },
+    });
+    expect(getErrorMessage(error)).toBe(
+      'Это время только что заняли: 10:00–10:30. Выберите другое время.',
+    );
+  });
+
+  it('falls back to the generic conflict text without conflictWith', () => {
+    expect(getErrorMessage(new ApiError(409, 'CONFLICT'))).toBe(ru.errors.CONFLICT);
+  });
+});

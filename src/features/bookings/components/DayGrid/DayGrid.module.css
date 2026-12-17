@@ -94,3 +94,17 @@
     background: var(--color-success-bg);
   }
 }
+
+.conflict {
+  border-color: var(--color-error);
+  border-width: 2px;
+  border-left-width: 4px;
+  outline: 2px dashed var(--color-error);
+  outline-offset: 2px;
+}
+
+.conflictMark {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-error);
+}

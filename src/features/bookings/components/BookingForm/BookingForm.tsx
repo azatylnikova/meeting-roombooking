@@ -24,8 +24,8 @@ type BookingFormProps = {
   /** Saves the values; resolves to true on success, after which the form is cleared. */
   onSubmit?: (values: BookingFormValues) => Promise<boolean>;
   isSubmitting?: boolean;
-  /** Called on any user change of a field. */
-  onValuesChange?: () => void;
+  /** Called on any user change of a field, with the field's name. */
+  onValuesChange?: (field: keyof BookingFormValues) => void;
 };
 
 const NO_BOOKINGS: Booking[] = [];
@@ -82,11 +82,11 @@ export function BookingForm({
 
   const setField = (field: keyof BookingFormValues, value: string) => {
     setValue(field, value, setOptions);
-    onValuesChange?.();
+    onValuesChange?.(field);
   };
 
   const applyStart = (nextStart: string) => {
-    onValuesChange?.();
+    onValuesChange?.('start');
     setValue('start', nextStart, setOptions);
     setValue(
       'end',

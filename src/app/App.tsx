@@ -24,6 +24,7 @@ export function App() {
   const [, setSelectedBookingId] = useState<string | null>(null);
 
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  const [conflictId, setConflictId] = useState<string | null>(null);
   useEffect(() => {
     if (highlightedId === null) return;
     const timeoutId = setTimeout(() => setHighlightedId(null), HIGHLIGHT_MS);
@@ -43,6 +44,7 @@ export function App() {
           now={now}
           bookings={bookingsQuery.data}
           highlightedId={highlightedId}
+          conflictId={conflictId}
           isPending={bookingsQuery.isPending}
           isFetching={bookingsQuery.isFetching}
           error={bookingsQuery.error}
@@ -59,6 +61,7 @@ export function App() {
           bookings={bookingsQuery.data}
           isSchedulePending={bookingsQuery.isPending}
           onSaved={setHighlightedId}
+          onConflict={setConflictId}
         />
       </aside>
       <DevPanel />

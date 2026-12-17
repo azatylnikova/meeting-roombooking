@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type Ref } from 'react';
+import { ApiError } from '../../../../api/api-error';
 import { normalizeTitle } from '../../../../domain/booking-rules';
 import type { Booking } from '../../../../domain/types';
 import { ru } from '../../../../i18n/ru';
@@ -19,6 +20,8 @@ type BookingPanelProps = {
   isSchedulePending: boolean;
   /** Called with the id of a freshly saved booking, to highlight it. */
   onSaved?: (id: string) => void;
+  /** Called with the clashing booking's id after a 409, and with null once resolved. */
+  onConflict?: (id: string | null) => void;
 };
 
 export function BookingPanel({
@@ -28,6 +31,7 @@ export function BookingPanel({
   bookings,
   isSchedulePending,
   onSaved,
+  onConflict,
 }: BookingPanelProps) {
   const createBooking = useCreateBooking();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -41,6 +45,7 @@ export function BookingPanel({
 
   const handleSubmit = async (values: BookingFormValues): Promise<boolean> => {
     setStatus(null);
+    onConflict?.(null);
     try {
       const created = await createBooking.mutateAsync({
         date,
@@ -52,13 +57,26 @@ export function BookingPanel({
       onSaved?.(created.id);
       headingRef.current?.focus();
       return true;
-    } catch {
+    } catch (error) {
       // The error is rendered from the mutation state; the form keeps its values.
+      // On 409 the date is refetched (onSettled), so client validation then shows OVERLAP.
+      if (error instanceof ApiError && error.isConflict) {
+        onConflict?.(error.body?.conflictWith?.id ?? null);
+      }
       return false;
     }
   };
 
-  const { reset: resetMutation } = createBooking;
+  const { error: mutationError, reset: resetMutation } = createBooking;
+  const isConflict = mutationError instanceof ApiError && mutationError.isConflict;
+
+  const handleValuesChange = (field: keyof BookingFormValues) => {
+    if (!mutationError) return;
+    // A conflict concerns the time only: it stays until start or end changes.
+    if (isConflict && field === 'title') return;
+    resetMutation();
+    if (isConflict) onConflict?.(null);
+  };
 
   return (
     <div className={styles.panel}>
@@ -70,9 +88,9 @@ export function BookingPanel({
         {status}
       </div>
 
-      {createBooking.error && (
+      {mutationError && (
         <div role="alert" className={styles.alert}>
-          {getErrorMessage(createBooking.error)}
+          {getErrorMessage(mutationError)}
         </div>
       )}
 
@@ -84,9 +102,7 @@ export function BookingPanel({
         isSchedulePending={isSchedulePending}
         onSubmit={handleSubmit}
         isSubmitting={createBooking.isPending}
-        onValuesChange={() => {
-          if (createBooking.error) resetMutation();
-        }}
+        onValuesChange={handleValuesChange}
       />
     </div>
   );

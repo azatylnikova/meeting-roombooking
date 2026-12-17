@@ -13,6 +13,7 @@ type ScheduleSectionProps = {
   now: Date;
   bookings: Booking[] | undefined;
   highlightedId?: string | null;
+  conflictId?: string | null;
   isPending: boolean;
   isFetching: boolean;
   error: unknown;
@@ -29,6 +30,7 @@ export function ScheduleSection({
   now,
   bookings,
   highlightedId,
+  conflictId,
   isPending,
   isFetching,
   error,
@@ -73,6 +75,7 @@ export function ScheduleSection({
           now={now}
           bookings={bookings}
           highlightedId={highlightedId}
+          conflictId={conflictId}
           onSlotSelect={onSlotSelect}
           onBookingSelect={onBookingSelect}
         />
