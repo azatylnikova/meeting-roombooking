@@ -6,6 +6,7 @@ export interface BookingsApi {
   list(date: string, signal?: AbortSignal): Promise<Booking[]>;
   create(input: CreateBookingInput): Promise<Booking>;
   update(id: string, patch: UpdateBookingInput): Promise<Booking>;
+  remove(id: string): Promise<void>;
 }
 
 export const bookingsApi: BookingsApi = {
@@ -23,5 +24,9 @@ export const bookingsApi: BookingsApi = {
       method: 'PATCH',
       body: JSON.stringify(patch),
     });
+  },
+
+  remove(id) {
+    return request<undefined>(`/api/bookings/${encodeURIComponent(id)}`, { method: 'DELETE' });
   },
 };

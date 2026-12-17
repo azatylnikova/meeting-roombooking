@@ -70,6 +70,15 @@ export const ru = {
   status: {
     created: (start: string, end: string) => `Бронь ${start}–${end} создана`,
     saved: 'Бронь сохранена',
+    deleted: 'Бронь удалена',
+    alreadyDeleted: 'Бронь уже была удалена',
+  },
+  deleteConfirm: {
+    delete: 'Удалить',
+    question: (start: string, end: string) => `Удалить бронь ${start}–${end}?`,
+    confirm: 'Да, удалить',
+    cancel: 'Отмена',
+    deleting: 'Удаление…',
   },
   validation: {
     INVALID_DATE: 'Некорректная дата',

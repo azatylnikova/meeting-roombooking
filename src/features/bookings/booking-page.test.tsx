@@ -558,3 +558,64 @@ describe('editing and viewing bookings', () => {
     expect(screen.getByRole('complementary', { name: 'Бронь' })).toBe(panel);
   });
 });
+
+describe('deleting a booking (SPEC §13.2 #6)', () => {
+  async function openSync(user: ReturnType<typeof userEvent.setup>) {
+    renderApp({ now: NOW, url: '/?date=2026-12-18' });
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Бронь 10:00–11:00, Синк по дизайну. Редактировать',
+      }),
+    );
+    return screen.getByRole('complementary', { name: 'Редактирование брони' });
+  }
+
+  it('deletes after confirmation', async () => {
+    const user = userEvent.setup();
+    const panel = await openSync(user);
+
+    await user.click(within(panel).getByRole('button', { name: 'Удалить' }));
+    const confirm = within(panel).getByRole('group', { name: 'Удалить бронь 10:00–11:00?' });
+    expect(within(confirm).getByRole('button', { name: 'Отмена' })).toHaveFocus();
+    await user.click(within(confirm).getByRole('button', { name: 'Да, удалить' }));
+
+    await waitFor(() =>
+      expect(within(panel).getByRole('status')).toHaveTextContent('Бронь удалена'),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /Синк по дизайну/ })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('complementary', { name: 'Новая бронь' })).toBe(panel);
+    expect(within(panel).getByRole('heading', { level: 2 })).toHaveFocus();
+  });
+
+  it('reports an already deleted booking as a status, not an error', async () => {
+    const user = userEvent.setup();
+    const panel = await openSync(user);
+    bookingStore.remove('seed-7');
+
+    await user.click(within(panel).getByRole('button', { name: 'Удалить' }));
+    await user.click(within(panel).getByRole('button', { name: 'Да, удалить' }));
+
+    await waitFor(() =>
+      expect(within(panel).getByRole('status')).toHaveTextContent('Бронь уже была удалена'),
+    );
+    expect(within(panel).queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('complementary', { name: 'Новая бронь' })).toBe(panel);
+    expect(within(panel).getByLabelText('Начало')).toHaveValue('');
+  });
+
+  it('stays in edit mode with an alert on a server error', async () => {
+    const user = userEvent.setup();
+    const panel = await openSync(user);
+    devControls.setFailNext500(true);
+
+    await user.click(within(panel).getByRole('button', { name: 'Удалить' }));
+    await user.click(within(panel).getByRole('button', { name: 'Да, удалить' }));
+
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(
+      'Сервер временно недоступен. Попробуйте ещё раз.',
+    );
+    expect(screen.getByRole('complementary', { name: 'Редактирование брони' })).toBe(panel);
+  });
+});

@@ -96,3 +96,14 @@ describe('bookingsApi.update', () => {
     expect((error as ApiError).isNotFound).toBe(true);
   });
 });
+
+describe('bookingsApi.remove', () => {
+  it('resolves to undefined on success', async () => {
+    await expect(bookingsApi.remove('seed-7')).resolves.toBeUndefined();
+  });
+
+  it('rejects with a not-found ApiError for an unknown id', async () => {
+    const error = await bookingsApi.remove('nope').catch((e: unknown) => e);
+    expect((error as ApiError).isNotFound).toBe(true);
+  });
+});

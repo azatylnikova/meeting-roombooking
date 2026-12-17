@@ -3,9 +3,10 @@ import { isBookingLocked, normalizeTitle } from '../../../../domain/booking-rule
 import type { Booking } from '../../../../domain/types';
 import { ru } from '../../../../i18n/ru';
 import type { BookingFormValues } from '../../form/booking-resolver';
-import { useCreateBooking, useUpdateBooking } from '../../queries';
-import { useSaveFeedback } from '../../use-save-feedback';
+import { useCreateBooking, useDeleteBooking, useUpdateBooking } from '../../queries';
+import { classifySaveError, useSaveFeedback } from '../../use-save-feedback';
 import { BookingForm, type BookingFormHandle } from '../BookingForm/BookingForm';
+import { DeleteConfirm } from '../DeleteConfirm/DeleteConfirm';
 import styles from './BookingPanel.module.css';
 
 export type PanelMode =
@@ -53,6 +54,7 @@ export function BookingPanel({
 }: BookingPanelProps) {
   const createBooking = useCreateBooking();
   const updateBooking = useUpdateBooking();
+  const deleteBooking = useDeleteBooking();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const feedback = useSaveFeedback(onConflict);
   const { showStatus } = feedback;
@@ -67,11 +69,16 @@ export function BookingPanel({
     }
   }, [lockedEditBooking, onModeChange, showStatus]);
 
-  const succeed = (booking: Booking, message: string) => {
+  /** Back to an empty create form with a status message and focus on the heading. */
+  const finish = (message: string) => {
     feedback.showStatus(message);
-    onSaved?.(booking.id);
     onModeChange({ mode: 'create' });
     headingRef.current?.focus();
+  };
+
+  const succeed = (booking: Booking, message: string) => {
+    onSaved?.(booking.id);
+    finish(message);
   };
 
   const handleCreate = async (values: BookingFormValues): Promise<boolean> => {
@@ -114,7 +121,25 @@ export function BookingPanel({
     }
   };
 
+  const handleDelete = async (booking: Booking) => {
+    feedback.startAttempt();
+    try {
+      await deleteBooking.mutateAsync({ id: booking.id, date: booking.date });
+      finish(ru.status.deleted);
+    } catch (error) {
+      // Already gone: the goal is reached, so it is a status, not an error (SPEC §10).
+      const kind = classifySaveError(error);
+      if (kind === 'notFound') {
+        finish(ru.status.alreadyDeleted);
+        return;
+      }
+      feedback.fail(error, { locked: ru.errors.bookingLocked });
+      if (kind === 'locked') onModeChange({ mode: 'view', booking });
+    }
+  };
+
   const toCreate = () => onModeChange({ mode: 'create' });
+  const isEditBusy = updateBooking.isPending || deleteBooking.isPending;
 
   const renderBody = () => {
     switch (mode.mode) {
@@ -147,14 +172,22 @@ export function BookingPanel({
             isSubmitting={updateBooking.isPending}
             onValuesChange={feedback.onFieldChange}
             actions={
-              <button
-                type="button"
-                className={styles.button}
-                disabled={updateBooking.isPending}
-                onClick={toCreate}
-              >
-                {ru.panel.cancel}
-              </button>
+              <>
+                <button
+                  type="button"
+                  className={styles.button}
+                  disabled={isEditBusy}
+                  onClick={toCreate}
+                >
+                  {ru.panel.cancel}
+                </button>
+                <DeleteConfirm
+                  start={mode.booking.start}
+                  end={mode.booking.end}
+                  isDeleting={deleteBooking.isPending}
+                  onConfirm={() => void handleDelete(mode.booking)}
+                />
+              </>
             }
           />
         );

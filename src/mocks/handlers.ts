@@ -196,6 +196,19 @@ export function createHandlers(store: BookingStore, controls: DevControls) {
         return internalError();
       }
     }),
+
+    http.delete<{ id: string }>(BOOKING_PATH, async ({ params }) => {
+      const simulated = await simulateNetwork();
+      if (simulated) return simulated;
+      try {
+        const current = store.getById(params.id);
+        if (!current) return notFound();
+        if (isBookingLocked(current, new Date())) return bookingLocked();
+        return store.remove(current.id) ? new HttpResponse(null, { status: 204 }) : notFound();
+      } catch {
+        return internalError();
+      }
+    }),
   ];
 }
 

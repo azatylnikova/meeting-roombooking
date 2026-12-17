@@ -44,3 +44,19 @@ export function useUpdateBooking() {
       queryClient.invalidateQueries({ queryKey: bookingKeys.byDate(date) }),
   });
 }
+
+export type DeleteBookingVariables = {
+  id: string;
+  /** Date of the booking, to refetch the right day. */
+  date: string;
+};
+
+/** Deletes a booking; refetches the date whatever the outcome. */
+export function useDeleteBooking() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id }: DeleteBookingVariables) => bookingsApi.remove(id),
+    onSettled: (_data, _error, { date }) =>
+      queryClient.invalidateQueries({ queryKey: bookingKeys.byDate(date) }),
+  });
+}

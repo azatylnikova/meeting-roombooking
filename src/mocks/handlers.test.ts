@@ -332,3 +332,33 @@ describe('PATCH /api/bookings/:id', () => {
     expect((await patch('seed-7', { title: 'x' })).status).toBe(500);
   });
 });
+
+describe('DELETE /api/bookings/:id', () => {
+  const tomorrow = () => addDays(formatLocalDate(new Date()), 1);
+  const remove = (id: string) =>
+    fetch(`${window.location.origin}/api/bookings/${id}`, { method: 'DELETE' });
+
+  it('deletes a booking with 204', async () => {
+    const response = await remove('seed-7');
+    expect(response.status).toBe(204);
+    const list = (await (await fetch(url(`?date=${tomorrow()}`))).json()) as Booking[];
+    expect(list.map((b) => b.id)).toEqual(['seed-8']);
+  });
+
+  it('responds 404 for an unknown id', async () => {
+    const response = await remove('nope');
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('responds 400 BOOKING_LOCKED for a past booking', async () => {
+    const response = await remove('seed-1');
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: 'PAST_TIME', reason: 'BOOKING_LOCKED' });
+  });
+
+  it('honours the network failure flag', async () => {
+    devControls.setFailNextNetwork(true);
+    await expect(remove('seed-7')).rejects.toThrow(TypeError);
+  });
+});
