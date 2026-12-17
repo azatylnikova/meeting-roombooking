@@ -13,3 +13,5 @@ export type ApiErrorBody = {
   /** Only for 409. */
   conflictWith?: Booking;
 };
+
+export type CreateBookingInput = Omit<Booking, 'id'>;

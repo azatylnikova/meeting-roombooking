@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw';
-import { formatLocalDate } from '../domain/time';
+import { addDays, formatLocalDate } from '../domain/time';
 import { server } from '../mocks/node';
 import { ApiError } from './api-error';
 import { bookingsApi } from './bookings-api';
@@ -37,5 +37,47 @@ describe('bookingsApi.list', () => {
     controller.abort();
     const error = await bookingsApi.list('2026-12-17', controller.signal).catch((e: unknown) => e);
     expect(error).toMatchObject({ name: 'AbortError' });
+  });
+});
+
+describe('bookingsApi.create', () => {
+  const today = () => formatLocalDate(new Date());
+  const tomorrow = () => addDays(today(), 1);
+
+  it('creates a booking and returns it with an id', async () => {
+    const created = await bookingsApi.create({
+      date: tomorrow(),
+      start: '13:00',
+      end: '14:00',
+      title: 'Встреча',
+    });
+    expect(created).toMatchObject({
+      date: tomorrow(),
+      start: '13:00',
+      end: '14:00',
+      title: 'Встреча',
+    });
+    expect(typeof created.id).toBe('string');
+  });
+
+  it('rejects an overlapping booking with a conflict ApiError', async () => {
+    const error = await bookingsApi
+      .create({ date: tomorrow(), start: '10:00', end: '11:00' })
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    const apiError = error as ApiError;
+    expect(apiError.isConflict).toBe(true);
+    expect(apiError.code).toBe('CONFLICT');
+    expect(apiError.body?.conflictWith).toMatchObject({ id: 'seed-7' });
+  });
+
+  it('rejects a past date with 400 PAST_TIME', async () => {
+    const error = await bookingsApi
+      .create({ date: addDays(today(), -1), start: '10:00', end: '11:00' })
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 400, code: 'PAST_TIME' });
   });
 });
