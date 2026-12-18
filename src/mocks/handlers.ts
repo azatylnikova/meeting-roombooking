@@ -1,7 +1,9 @@
 import { delay, http, HttpResponse } from 'msw';
 import type { ApiErrorBody } from '../api/types';
+import { SLOT_STEP_MIN } from '../domain/constants';
 import {
   isBookingLocked,
+  isOverlapping,
   normalizeTitle,
   validateBooking,
   type BookingDraft,
@@ -84,14 +86,23 @@ export function createHandlers(store: BookingStore, controls: DevControls) {
     return undefined;
   }
 
-  /** Pretends another user just took the slot: stores their booking and answers 409. */
-  function simulateConflict(draft: Pick<Booking, 'date' | 'start'>) {
-    const conflictWith = store.insert({
-      date: draft.date,
-      start: draft.start,
-      end: fromMinutes(toMinutes(draft.start) + 30),
-      title: CONFLICT_TITLE,
-    });
+  /**
+   * The first half hour of the draft's interval that no stored booking occupies, the edited
+   * one included: a foreign booking placed there clashes with the draft and with nothing else.
+   */
+  function findFreeHalfHour(draft: BookingDraft): Pick<Booking, 'start' | 'end'> | undefined {
+    const stored = store.listByDate(draft.date);
+    for (let from = toMinutes(draft.start); from + SLOT_STEP_MIN <= toMinutes(draft.end);) {
+      const slot = { start: fromMinutes(from), end: fromMinutes(from + SLOT_STEP_MIN) };
+      if (!stored.some((b) => isOverlapping(slot, b))) return slot;
+      from += SLOT_STEP_MIN;
+    }
+    return undefined;
+  }
+
+  /** Pretends another user just took part of the interval: stores their booking and answers 409. */
+  function simulateConflict(date: string, slot: Pick<Booking, 'start' | 'end'>) {
+    const conflictWith = store.insert({ date, ...slot, title: CONFLICT_TITLE });
     const { status, body } = issueToResponse({ code: 'OVERLAP', field: 'start', conflictWith });
     return errorResponse(status, body);
   }
@@ -111,8 +122,10 @@ export function createHandlers(store: BookingStore, controls: DevControls) {
       const { status, body } = issueToResponse(primary);
       return errorResponse(status, body);
     }
-    if (controls.consumeConflict()) {
-      return simulateConflict(draft);
+    // Without a free half hour the conflict would break the no-overlap rule: the flag waits.
+    const slot = controls.getSnapshot().conflictNext ? findFreeHalfHour(draft) : undefined;
+    if (slot && controls.consumeConflict()) {
+      return simulateConflict(draft.date, slot);
     }
     return undefined;
   }

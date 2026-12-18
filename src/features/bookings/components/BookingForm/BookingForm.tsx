@@ -4,6 +4,7 @@ import {
   useImperativeHandle,
   useRef,
   useState,
+  type FormEvent,
   type ReactNode,
   type Ref,
 } from 'react';
@@ -159,11 +160,23 @@ export function BookingForm({
   // the values live in react-hook-form state, not in the DOM, so nothing is lost.
   const isLocked = isPastDate || isSubmitting;
 
-  const submit = handleSubmit(async (values) => {
-    if (onSubmit && (await onSubmit(values))) {
-      reset(EMPTY_BOOKING_FORM);
+  // `isSubmitting` arrives from the parent only after a re-render, so a fast double click
+  // or Enter would slip through. The ref blocks a second submit synchronously.
+  const submitInFlightRef = useRef(false);
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submitInFlightRef.current) return;
+    submitInFlightRef.current = true;
+    try {
+      await handleSubmit(async (values) => {
+        if (onSubmit && (await onSubmit(values))) {
+          reset(EMPTY_BOOKING_FORM);
+        }
+      })(event);
+    } finally {
+      submitInFlightRef.current = false;
     }
-  });
+  };
 
   const describedBy = (...idList: (string | false)[]) =>
     idList.filter(Boolean).join(' ') || undefined;

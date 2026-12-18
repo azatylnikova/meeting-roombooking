@@ -5,6 +5,16 @@ import type { Booking } from '../domain/types';
 
 const url = (query: string) => `${window.location.origin}/api/bookings${query}`;
 
+/** Returns the first pair of bookings of one date whose intervals intersect. */
+function findOverlap(list: Booking[]): [Booking, Booking] | undefined {
+  for (const [i, a] of list.entries()) {
+    for (const b of list.slice(i + 1)) {
+      if (a.date === b.date && a.start < b.end && b.start < a.end) return [a, b];
+    }
+  }
+  return undefined;
+}
+
 describe('GET /api/bookings', () => {
   it('returns seed bookings of the date sorted by start', async () => {
     const today = formatLocalDate(new Date());
@@ -215,6 +225,7 @@ describe('dev controls in handlers', () => {
     const list = (await (await fetch(url(`?date=${tomorrow()}`))).json()) as Booking[];
     expect(list).toContainEqual(body.conflictWith);
     expect(list.some((b) => b.title === 'Моя')).toBe(false);
+    expect(findOverlap(list)).toBeUndefined();
   });
 
   it('conflictNext + invalid POST → regular 400 and the flag is kept', async () => {
@@ -325,6 +336,29 @@ describe('PATCH /api/bookings/:id', () => {
       start: '11:00',
       end: '12:00',
     });
+  });
+
+  it('conflictNext never leaves overlapping bookings: the foreign one avoids the edited booking', async () => {
+    devControls.setConflictNext(true);
+    // seed-8 is 11:00–12:00; extending it to 12:30 must clash on the new half hour only.
+    const response = await patch('seed-8', { end: '12:30' });
+
+    expect(response.status).toBe(409);
+    const body = (await response.json()) as ApiErrorBody;
+    expect(body.conflictWith).toMatchObject({ start: '12:00', end: '12:30' });
+    const list = await listTomorrow();
+    expect(list.find((b) => b.id === 'seed-8')).toMatchObject({ start: '11:00', end: '12:00' });
+    expect(findOverlap(list)).toBeUndefined();
+  });
+
+  it('conflictNext with no free half hour in the new interval saves normally and keeps the flag', async () => {
+    devControls.setConflictNext(true);
+    // The interval stays inside the booking's own time: a foreign booking there would overlap it.
+    const response = await patch('seed-8', { title: 'Только название' });
+
+    expect(response.status).toBe(200);
+    expect(devControls.getSnapshot().conflictNext).toBe(true);
+    expect(findOverlap(await listTomorrow())).toBeUndefined();
   });
 
   it('honours the 500 flag', async () => {

@@ -213,6 +213,28 @@ describe('creating a booking', () => {
     expect(within(panel).getByRole('heading', { level: 2, name: 'Новая бронь' })).toHaveFocus();
   });
 
+  it('a double click on "Забронировать" creates one booking and reports no conflict', async () => {
+    const user = userEvent.setup();
+    let posts = 0;
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'POST') posts += 1;
+    });
+    renderApp({ now: NOW });
+    const panel = await fillForm(user);
+
+    await user.dblClick(within(panel).getByRole('button', { name: 'Забронировать' }));
+
+    await waitFor(() =>
+      expect(within(panel).getByRole('status')).toHaveTextContent('Бронь 13:00–14:00 создана'),
+    );
+    expect(within(panel).queryByRole('alert')).not.toBeInTheDocument();
+    expect(posts).toBe(1);
+    expect(
+      await screen.findAllByRole('button', { name: 'Бронь 13:00–14:00, Ревью. Редактировать' }),
+    ).toHaveLength(1);
+    server.events.removeAllListeners('request:start');
+  });
+
   it('keeps the values and shows an alert on a server error', async () => {
     const user = userEvent.setup();
     server.use(

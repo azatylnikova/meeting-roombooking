@@ -157,6 +157,32 @@ describe('BookingForm validation', () => {
     expect(screen.getByRole('button', { name: 'Забронировать' })).toBeDisabled();
   });
 
+  it('submits once on a double click, before the parent reports isSubmitting', async () => {
+    let finish: (saved: boolean) => void = () => undefined;
+    const onSubmit = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const { user, startSelect } = renderForm({ onSubmit });
+    await user.selectOptions(startSelect(), '13:00');
+    const submit = screen.getByRole('button', { name: 'Забронировать' });
+
+    await user.dblClick(submit);
+    await user.keyboard('{Enter}');
+
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      finish(false);
+      await Promise.resolve();
+    });
+
+    // Once the first save settles, the form can be submitted again.
+    await user.click(submit);
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
+  });
+
   it('disables submit while the schedule is loading', () => {
     renderForm({ bookings: undefined, isSchedulePending: true });
     expect(screen.getByText('Дождитесь загрузки расписания')).toBeInTheDocument();
